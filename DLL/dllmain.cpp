@@ -221,6 +221,7 @@ unsigned WINAPI HandleEffectQueueThread() {
 /// <returns>NULL. Loops while game is open.</returns>
 unsigned WINAPI MainThread() {
 	LOG_NOHEAD(_RSMODS_VERSION << std::endl);
+	LOG_NOHEAD("[Archipelago] Development build initialized." << std::endl);
 
 	Keybindings::InitializeCommands();
 	ModManager::InitializeConfiguration();

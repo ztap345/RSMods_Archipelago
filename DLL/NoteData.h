@@ -29,6 +29,15 @@ public:
     int32_t getTotalNotes() const {
         return totalNotesMissed + totalNotesHit;
     }
+
+    int32_t getTotalNotesHit() const {
+        return totalNotesHit;
+    }
+
+    int32_t getTotalNotesMissed() const {
+        return totalNotesMissed;
+    }
+
 };
 #pragma pack(pop)
 

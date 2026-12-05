@@ -404,6 +404,15 @@
     <ClCompile Include="Framework\ResourceLedger.cpp">
       <Filter>Framework</Filter>
     </ClCompile>
+    <ClCompile Include="Mods\GameplayTelemetryMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\GameplayTelemetryEvents.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\GameplayTelemetryBridge.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="EngineString.hpp">
@@ -855,6 +864,24 @@
     </ClInclude>
     <ClInclude Include="Framework\ResourceLedger.hpp">
       <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\GameplayTelemetryMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\GameplayTelemetryEvents.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\GameplayTelemetryAttempt.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\GameplayTelemetryResult.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\GameplayTelemetryConfig.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\GameplayTelemetryBridge.hpp">
+      <Filter>Mods\Headers</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

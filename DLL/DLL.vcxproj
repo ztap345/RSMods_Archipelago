@@ -133,6 +133,15 @@
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
     </ClCompile>
+    <ClCompile Include="Mods\GameplayTelemetryMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\GameplayTelemetryEvents.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\GameplayTelemetryBridge.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="Mods\JsonNumberHash.cpp">
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
@@ -415,6 +424,12 @@
     <ClInclude Include="D3DInfo.h" />
     <ClInclude Include="D3DOverlay.hpp" />
     <ClInclude Include="D3D\GdiplusManager.hpp" />
+    <ClInclude Include="Mods\GameplayTelemetryMod.hpp" />
+    <ClInclude Include="Mods\GameplayTelemetryEvents.hpp" />
+    <ClInclude Include="Mods\GameplayTelemetryAttempt.hpp" />
+    <ClInclude Include="Mods\GameplayTelemetryResult.hpp" />
+    <ClInclude Include="Mods\GameplayTelemetryConfig.hpp" />
+    <ClInclude Include="Mods\GameplayTelemetryBridge.hpp" />
     <ClInclude Include="GameState.hpp" />
     <ClInclude Include="Keybindings.hpp" />
     <ClInclude Include="Keyboard.hpp" />

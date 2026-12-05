@@ -396,3 +396,31 @@ Used by the RSMods GUI only (not read by the game DLL).
 * A: Thank you for showing interest in the project. We spent over ten months working on this project trying to flesh it out so people would enjoy using it. The developers are mainly: LovroM8 (Lovro), and Ffio1 (Ffio) but we received a lot of help from ZagatoZee (ZZ), Kokolihapihvi (Koko), and L0fka. All we ask for is a quick thank you, and those can either be sent by starring this project on Github, telling your Rocksmith friends, or just coming into the Discord and saying "Thank You". I know it sounds like it's not much, but it really makes our day(s). 
 
 * If you have any questions, feel free to reach us in the [r/Rocksmith Discord](https://rocksmith.rocks/discord) in the #rsmods channel.
+
+## Development gameplay telemetry
+
+The Debug Win32 build includes a read-only observer for the tested Rocksmith 2014
+Remastered executable. It tracks Learn a Song attempts, pause/Resume, Restart, RR
+invalidation, arrangement IDs and retained completion counters. It publishes protocol-1
+newline-delimited JSON on loopback TCP port 53513. The bridge accepts negotiation and
+result receipt acknowledgements only; it does not accept gameplay commands.
+
+To disable the entire observer before startup, add/edit this in the game's existing
+RSMods.ini, preserving its other settings:
+
+```ini
+[Archipelago]
+EnableTelemetry=0
+```
+
+Use `1` to enable. Close/relaunch Rocksmith after a change. Disabled startup skips native
+observer installation, sampling and TCP startup. Missing key preserves the Debug-enabled
+default; invalid values disable and log a warning. Release remains disabled. The setting
+is not yet exposed in the launcher. Check the `[TelemetryConfig]` startup records to
+confirm the chosen mode. Executable signature checks still determine hook compatibility.
+
+The bridge keeps a bounded process-local journal of 256 results; losing the game process
+can lose results not yet received. External consumers own durable storage and AP networking.
+`RSMODS_TELEMETRY_PORT` can override the default port for development. The external client's
+port must match. Standalone native policy/config tests and a TCP harness are under
+`DLL/Mods/Tests/`; runtime captures and generated files are not source files.

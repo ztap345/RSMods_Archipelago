@@ -146,6 +146,7 @@
     <Compile Include="UI.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Archipelago\TelemetrySettings.cs" />
     <Compile Include="UI.Designer.cs">
       <DependentUpon>UI.cs</DependentUpon>
     </Compile>

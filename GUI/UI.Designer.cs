@@ -544,6 +544,13 @@ namespace RSMods
             this.listBox_Profiles_AvailableProfiles = new System.Windows.Forms.ListBox();
             this.label_Profiles_AvailableProfiles = new System.Windows.Forms.Label();
             this.tab_GUISettings = new System.Windows.Forms.TabPage();
+            this.tab_Archipelago = new System.Windows.Forms.TabPage();
+            this.checkBox_ArchipelagoTelemetry = new System.Windows.Forms.CheckBox();
+            this.nUpDown_ArchipelagoPort = new System.Windows.Forms.NumericUpDown();
+            this.label_ArchipelagoDescription = new System.Windows.Forms.Label();
+            this.label_ArchipelagoPort = new System.Windows.Forms.Label();
+            this.label_ArchipelagoHelp = new System.Windows.Forms.Label();
+            this.label_ArchipelagoInvalidSettings = new System.Windows.Forms.Label();
             this.groupBox_ChangeTheme = new System.Windows.Forms.GroupBox();
             this.button_ResetCustomColors = new System.Windows.Forms.Button();
             this.textBox_ChangeButtonColor = new System.Windows.Forms.TextBox();
@@ -667,6 +674,8 @@ namespace RSMods
             this.groupBox_Profile_MoreSongLists.SuspendLayout();
             this.groupBox_Profiles_Rewards.SuspendLayout();
             this.tab_GUISettings.SuspendLayout();
+            this.tab_Archipelago.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.nUpDown_ArchipelagoPort)).BeginInit();
             this.groupBox_ChangeTheme.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)(this.fileSystemWatcher1)).BeginInit();
             this.SuspendLayout();
@@ -2969,6 +2978,7 @@ namespace RSMods
             this.TabController.Controls.Add(this.tab_SoundPacks);
             this.TabController.Controls.Add(this.tab_Profiles);
             this.TabController.Controls.Add(this.tab_GUISettings);
+            this.TabController.Controls.Add(this.tab_Archipelago);
             this.TabController.Location = new System.Drawing.Point(3, 16);
             this.TabController.Margin = new System.Windows.Forms.Padding(0);
             this.TabController.Name = "TabController";
@@ -6852,6 +6862,84 @@ namespace RSMods
             this.tab_GUISettings.TabIndex = 5;
             this.tab_GUISettings.Text = "GUI Settings";
             // 
+            // tab_Archipelago
+            //
+            this.tab_Archipelago.AutoScroll = true;
+            this.tab_Archipelago.BackColor = System.Drawing.Color.Azure;
+            this.tab_Archipelago.Controls.Add(this.label_ArchipelagoDescription);
+            this.tab_Archipelago.Controls.Add(this.checkBox_ArchipelagoTelemetry);
+            this.tab_Archipelago.Controls.Add(this.label_ArchipelagoPort);
+            this.tab_Archipelago.Controls.Add(this.nUpDown_ArchipelagoPort);
+            this.tab_Archipelago.Controls.Add(this.label_ArchipelagoHelp);
+            this.tab_Archipelago.Controls.Add(this.label_ArchipelagoInvalidSettings);
+            this.tab_Archipelago.Location = new System.Drawing.Point(4, 22);
+            this.tab_Archipelago.Margin = new System.Windows.Forms.Padding(0);
+            this.tab_Archipelago.Name = "tab_Archipelago";
+            this.tab_Archipelago.Size = new System.Drawing.Size(1150, 513);
+            this.tab_Archipelago.TabIndex = 10;
+            this.tab_Archipelago.Text = "Archipelago";
+            //
+            // label_ArchipelagoDescription
+            //
+            this.label_ArchipelagoDescription.AutoSize = true;
+            this.label_ArchipelagoDescription.Location = new System.Drawing.Point(16, 16);
+            this.label_ArchipelagoDescription.Name = "label_ArchipelagoDescription";
+            this.label_ArchipelagoDescription.Size = new System.Drawing.Size(389, 13);
+            this.label_ArchipelagoDescription.TabIndex = 0;
+            this.label_ArchipelagoDescription.Text = "Read-only gameplay telemetry for the external Archipelago client.";
+            //
+            // checkBox_ArchipelagoTelemetry
+            //
+            this.checkBox_ArchipelagoTelemetry.AutoSize = true;
+            this.checkBox_ArchipelagoTelemetry.Location = new System.Drawing.Point(19, 50);
+            this.checkBox_ArchipelagoTelemetry.Name = "checkBox_ArchipelagoTelemetry";
+            this.checkBox_ArchipelagoTelemetry.Size = new System.Drawing.Size(240, 17);
+            this.checkBox_ArchipelagoTelemetry.TabIndex = 1;
+            this.checkBox_ArchipelagoTelemetry.Text = "Enable Archipelago gameplay telemetry";
+            this.checkBox_ArchipelagoTelemetry.UseVisualStyleBackColor = true;
+            this.checkBox_ArchipelagoTelemetry.CheckedChanged += new System.EventHandler(this.Save_ArchipelagoTelemetry);
+            //
+            // label_ArchipelagoPort
+            //
+            this.label_ArchipelagoPort.AutoSize = true;
+            this.label_ArchipelagoPort.Location = new System.Drawing.Point(16, 92);
+            this.label_ArchipelagoPort.Name = "label_ArchipelagoPort";
+            this.label_ArchipelagoPort.Size = new System.Drawing.Size(305, 13);
+            this.label_ArchipelagoPort.TabIndex = 2;
+            this.label_ArchipelagoPort.Text = "Local TCP port (must match the Archipelago client):";
+            //
+            // nUpDown_ArchipelagoPort
+            //
+            this.nUpDown_ArchipelagoPort.Location = new System.Drawing.Point(19, 113);
+            this.nUpDown_ArchipelagoPort.Maximum = new decimal(new int[] { 65535, 0, 0, 0 });
+            this.nUpDown_ArchipelagoPort.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
+            this.nUpDown_ArchipelagoPort.Name = "nUpDown_ArchipelagoPort";
+            this.nUpDown_ArchipelagoPort.Size = new System.Drawing.Size(120, 20);
+            this.nUpDown_ArchipelagoPort.TabIndex = 3;
+            this.nUpDown_ArchipelagoPort.Value = new decimal(new int[] { 53513, 0, 0, 0 });
+            this.nUpDown_ArchipelagoPort.ValueChanged += new System.EventHandler(this.Save_ArchipelagoPort);
+            //
+            // label_ArchipelagoHelp
+            //
+            this.label_ArchipelagoHelp.AutoSize = true;
+            this.label_ArchipelagoHelp.Location = new System.Drawing.Point(16, 158);
+            this.label_ArchipelagoHelp.MaximumSize = new System.Drawing.Size(760, 0);
+            this.label_ArchipelagoHelp.Name = "label_ArchipelagoHelp";
+            this.label_ArchipelagoHelp.Size = new System.Drawing.Size(547, 39);
+            this.label_ArchipelagoHelp.TabIndex = 4;
+            this.label_ArchipelagoHelp.Text = "Settings save automatically. Restart Rocksmith to apply changes.\r\nDefault port: 53513. Connections are restricted to this computer.\r\nTelemetry currently requires the development Debug DLL; Release DLLs keep it disabled.";
+            //
+            // label_ArchipelagoInvalidSettings
+            //
+            this.label_ArchipelagoInvalidSettings.AutoSize = true;
+            this.label_ArchipelagoInvalidSettings.Location = new System.Drawing.Point(16, 224);
+            this.label_ArchipelagoInvalidSettings.MaximumSize = new System.Drawing.Size(760, 0);
+            this.label_ArchipelagoInvalidSettings.Name = "label_ArchipelagoInvalidSettings";
+            this.label_ArchipelagoInvalidSettings.Size = new System.Drawing.Size(760, 26);
+            this.label_ArchipelagoInvalidSettings.TabIndex = 5;
+            this.label_ArchipelagoInvalidSettings.Text = "Invalid telemetry values were found in RSMods.ini. The controls show safe defaults; change a control to save them.";
+            this.label_ArchipelagoInvalidSettings.Visible = false;
+            //
             // groupBox_ChangeTheme
             // 
             this.groupBox_ChangeTheme.Controls.Add(this.button_ResetCustomColors);
@@ -7163,6 +7251,9 @@ namespace RSMods
             this.groupBox_Profiles_Rewards.ResumeLayout(false);
             this.tab_GUISettings.ResumeLayout(false);
             this.tab_GUISettings.PerformLayout();
+            this.tab_Archipelago.ResumeLayout(false);
+            this.tab_Archipelago.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.nUpDown_ArchipelagoPort)).EndInit();
             this.groupBox_ChangeTheme.ResumeLayout(false);
             this.groupBox_ChangeTheme.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.fileSystemWatcher1)).EndInit();
@@ -7298,6 +7389,13 @@ namespace RSMods
         private System.Windows.Forms.TabPage tab_ModToggles;
         private System.Windows.Forms.TabPage tab_SetAndForget;
         private System.Windows.Forms.TabPage tab_GUISettings;
+        private System.Windows.Forms.TabPage tab_Archipelago;
+        private System.Windows.Forms.CheckBox checkBox_ArchipelagoTelemetry;
+        private System.Windows.Forms.NumericUpDown nUpDown_ArchipelagoPort;
+        private System.Windows.Forms.Label label_ArchipelagoDescription;
+        private System.Windows.Forms.Label label_ArchipelagoPort;
+        private System.Windows.Forms.Label label_ArchipelagoHelp;
+        private System.Windows.Forms.Label label_ArchipelagoInvalidSettings;
         public System.Windows.Forms.TabControl TabController;
         private System.Windows.Forms.CheckBox checkBox_ChangeTheme;
         private System.Windows.Forms.Button button_CleanUpUnpackedCache;

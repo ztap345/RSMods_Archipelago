@@ -18,27 +18,25 @@
 #include <iomanip>
 #include <cstdint>
 #include <cctype>
-#include <charconv>
 
 namespace {
+    static_assert(GameplayTelemetryConfig::defaultPort == GameplayTelemetryBridge::defaultPort);
     using Json = nlohmann::json;
 
     template <typename T>
     Json OptionalJson(const std::optional<T>& value) { return value ? Json(*value) : Json(nullptr); }
 
-    uint16_t TelemetryPort() {
+    uint16_t TelemetryPort(uint16_t configuredPort) {
         char value[32]{};
         const DWORD count = GetEnvironmentVariableA("RSMODS_TELEMETRY_PORT", value, sizeof(value));
-        if (count == 0) return GameplayTelemetryBridge::defaultPort;
-        unsigned port = 0;
+        if (count == 0) return configuredPort;
         if (count < sizeof(value)) {
-            const auto parsed = std::from_chars(value, value + count, port);
-            if (parsed.ec == std::errc{} && parsed.ptr == value + count && port > 0 && port <= UINT16_MAX) {
-                return static_cast<uint16_t>(port);
-            }
+            bool invalid = false;
+            const auto port = GameplayTelemetryConfig::ParsePort(std::string_view(value, count), configuredPort, invalid);
+            if (!invalid) return port;
         }
-        LOG_WARNING("[TelemetryTCP] invalid_port_environment using_default=53513" << std::endl);
-        return GameplayTelemetryBridge::defaultPort;
+        LOG_WARNING("[TelemetryTCP] invalid_port_environment using_configured_port=" << configuredPort << std::endl);
+        return configuredPort;
     }
 
     Json ResultData(const GameplayTelemetryResult::Summary& result) {
@@ -272,9 +270,14 @@ void GameplayTelemetryMod::OnInitialize(ModContext&) {
 #endif
     const auto config = GameplayTelemetryConfig::Read("RSMods.ini", supportedBuild);
     startupEnabled = config.enabled;
+    startupPort = TelemetryPort(config.port);
     LOG_INFO("[TelemetryConfig] startup_schema=1 enabled=" << startupEnabled
         << " debug_build=" << supportedBuild << " ini_loaded=" << config.fileLoaded
-        << " invalid_value=" << config.invalidValue << " restart_required=1" << std::endl);
+        << " invalid_value=" << config.invalidValue << " port=" << startupPort
+        << " invalid_port=" << config.invalidPort << " restart_required=1" << std::endl);
+    if (config.invalidPort) {
+        LOG_WARNING("[TelemetryConfig] invalid TelemetryPort; expected 1..65535; using_default=53513" << std::endl);
+    }
     if (config.invalidValue) {
         LOG_WARNING("[TelemetryConfig] invalid EnableTelemetry; expected 0 or 1; disabled" << std::endl);
     }
@@ -301,7 +304,7 @@ void GameplayTelemetryMod::OnEnabled(ModContext&) {
     havePreviousMenu = false;
     attemptTracker = GameplayTelemetryAttempt::Tracker{};
     resultCollector = GameplayTelemetryResult::Collector{};
-    bridge.Start(TelemetryPort());
+    bridge.Start(startupPort);
 
     previousObservedPreview.reset();
     cachedPreviewEvent.reset();

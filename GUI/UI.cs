@@ -456,6 +456,11 @@ namespace RSMods
         {
             const string src = "RSMods.ini";
 
+            var telemetry = Archipelago.TelemetrySettings.Read(Path.Combine(GenUtil.GetRSDirectory(), src));
+            checkBox_ArchipelagoTelemetry.Checked = telemetry.Enabled;
+            nUpDown_ArchipelagoPort.Value = telemetry.Port;
+            label_ArchipelagoInvalidSettings.Visible = telemetry.InvalidEnabled || telemetry.InvalidPort;
+
             RsModsLimits.ApplyToUiControls(
                 nUpDown_VolumeInterval,
                 nUpDown_RiffRepeaterSpeed,
@@ -1394,7 +1399,7 @@ namespace RSMods
         }
         #endregion
         #region Save Settings
-        private void SaveSettings_Save(string IdentifierToChange, string ChangedSettingValue)
+        private void SaveSettings_Save(string IdentifierToChange, string ChangedSettingValue, bool requiresRestart = false)
         {
             if (!AllowSaving)
                 return;
@@ -1421,7 +1426,8 @@ namespace RSMods
 
             WriteSettings.WriteINI(WriteSettings.saveSettingsOrDefaults);
             SaveSettings_ShowLabel();
-            WinMsgUtil.SendMsgToRS("update all");
+            if (!requiresRestart)
+                WinMsgUtil.SendMsgToRS("update all");
         }
 
         private void SaveSettings_ShowLabel()
@@ -2263,6 +2269,12 @@ namespace RSMods
 
         #endregion
         #region Save Setting Middleware
+
+        private void Save_ArchipelagoTelemetry(object sender, EventArgs e) =>
+            SaveSettings_Save(Archipelago.TelemetrySettings.EnabledIdentifier, checkBox_ArchipelagoTelemetry.Checked ? "1" : "0", true);
+
+        private void Save_ArchipelagoPort(object sender, EventArgs e) =>
+            SaveSettings_Save(Archipelago.TelemetrySettings.PortIdentifier, nUpDown_ArchipelagoPort.Value.ToString(CultureInfo.InvariantCulture), true);
 
         private void Save_ToggleLoft(object sender, EventArgs e) // Toggle Loft Enabled/ Disabled
         {

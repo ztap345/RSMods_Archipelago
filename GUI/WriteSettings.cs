@@ -28,6 +28,12 @@ namespace RSMods
         public static void LoadSettingsFromINI()
         {
             saveSettingsOrDefaults.Clear();
+            var telemetry = Archipelago.TelemetrySettings.Read(Path.Combine(GenUtil.GetRSDirectory(), "RSMods.ini"));
+            saveSettingsOrDefaults.Add("[Archipelago]", new Dictionary<string, string>
+            {
+                { Archipelago.TelemetrySettings.EnabledIdentifier, telemetry.Enabled ? "1" : "0" },
+                { Archipelago.TelemetrySettings.PortIdentifier, telemetry.Port.ToString(System.Globalization.CultureInfo.InvariantCulture) }
+            });
 
             saveSettingsOrDefaults.Add(
                 "[SongListTitles]", new Dictionary<string, string>

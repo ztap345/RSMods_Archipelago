@@ -24,6 +24,7 @@ public:
 
 private:
     bool startupEnabled = false; // Immutable after OnInitialize; INI edits require restart.
+    uint16_t startupPort = GameplayTelemetryBridge::defaultPort;
 
     // Diagnostic sampling and change detection, owned by the framework thread.
     std::chrono::steady_clock::time_point startedAt{};

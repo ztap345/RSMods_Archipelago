@@ -167,6 +167,45 @@ The DLL (`DLL/Settings.cpp`) and GUI both read/write the same `RSMods.ini` in th
 
 Format is standard INI: `[Section]` then `Key = Value` (spaces around `=` are fine).
 
+### `[Archipelago]` (development telemetry)
+
+The launcher's **Archipelago** tab saves these startup settings automatically. Restart
+Rocksmith to apply either change. Telemetry requires the development Debug DLL; Release
+DLLs keep it disabled. Networking stays on loopback, with one read-only telemetry consumer.
+The tab and controls are declared in `UI.Designer.cs`, with saved values loaded in
+`PriorSettings_LoadModSettings` and named save handlers in `UI.cs`, following the existing
+WinForms structure.
+
+| Key | Default | Values | Info |
+| --- | ------- | ------ | ---- |
+| `EnableTelemetry` | `1` in Debug | `0` / `1` | Disabled skips observers, sampling and the TCP listener. Invalid values disable telemetry. |
+| `TelemetryPort` | `53513` | integer `1`–`65535` | Must match the external client's `--telemetry-port`. Invalid values fall back to `53513` with a warning. |
+
+The existing diagnostic `RSMODS_TELEMETRY_PORT` environment override takes priority over
+the INI port. An invalid override falls back to the configured INI port. Normal launcher
+use needs no environment variable. Port and enable state are latched at process startup;
+these controls do not send a live update/unhook request. Other launcher settings saves
+preserve this section. Resetting all mod settings restores the defaults above.
+
+The GUI remains part of the existing `RSMods.sln` / `GUI/GUI.csproj` build. The solution's
+Debug/Win32 configuration maps the GUI to Debug/x64. For a controlled local build from
+a Visual Studio Developer PowerShell, suppress the existing automatic post-build copy:
+
+```powershell
+MSBuild GUI/GUI.csproj /restore /t:Build /p:Configuration=Debug /p:Platform=x64 /p:PostBuildEvent= /p:PostBuildEventUseInBuild=false
+```
+
+The executable is `Installer/Resources/RSModsGUI/RSMods.exe`. Normal project builds retain
+their existing local library staging and post-build behavior. No new build script or
+CI entry point is required for this feature. Standalone regression sources are
+`GUI/Tests/TelemetrySettingsTests.cs` (against the built launcher) and
+`DLL/Mods/Tests/GameplayTelemetryConfigTests.cpp`; these use the existing C#/C++ toolchains
+and disposable fake installations without starting Rocksmith.
+
+The developer's December 5 runtime test passed: settings survived launcher restart,
+disabled telemetry stayed off, and the external client connected on custom port 53514
+and default port 53513. Both settings require restarting Rocksmith as documented.
+
 ### `[SongListTitles]`
 | Key | Default | Values | Info |
 | --- | ------- | ------ | ---- |

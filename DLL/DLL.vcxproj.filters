@@ -81,7 +81,6 @@
     <ClCompile Include="Offsets.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-
     <ClCompile Include="Mods\Enumeration.cpp">
       <Filter>Mods</Filter>
     </ClCompile>
@@ -187,7 +186,6 @@
     <ClCompile Include="CC\Effects\TurboSpeedEffect.cpp">
       <Filter>CrowdControl\Effects</Filter>
     </ClCompile>
-
     <ClCompile Include="Mods\Midi.cpp">
       <Filter>Mods</Filter>
     </ClCompile>
@@ -864,6 +862,12 @@
     </ClInclude>
     <ClInclude Include="Framework\ResourceLedger.hpp">
       <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="D3D/UltrawideFullStage.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Scrapped.hpp">
+      <Filter>Main Headers</Filter>
     </ClInclude>
     <ClInclude Include="Mods\GameplayTelemetryMod.hpp">
       <Filter>Mods\Headers</Filter>

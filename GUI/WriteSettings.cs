@@ -32,7 +32,8 @@ namespace RSMods
             saveSettingsOrDefaults.Add("[Archipelago]", new Dictionary<string, string>
             {
                 { Archipelago.TelemetrySettings.EnabledIdentifier, telemetry.Enabled ? "1" : "0" },
-                { Archipelago.TelemetrySettings.PortIdentifier, telemetry.Port.ToString(System.Globalization.CultureInfo.InvariantCulture) }
+                { Archipelago.TelemetrySettings.PortIdentifier, telemetry.Port.ToString(System.Globalization.CultureInfo.InvariantCulture) },
+                { Archipelago.TelemetrySettings.VerboseIdentifier, telemetry.Verbose ? "1" : "0" }
             });
 
             saveSettingsOrDefaults.Add(

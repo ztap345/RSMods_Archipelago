@@ -459,7 +459,7 @@ namespace RSMods
             var telemetry = Archipelago.TelemetrySettings.Read(Path.Combine(GenUtil.GetRSDirectory(), src));
             checkBox_ArchipelagoTelemetry.Checked = telemetry.Enabled;
             nUpDown_ArchipelagoPort.Value = telemetry.Port;
-            label_ArchipelagoInvalidSettings.Visible = telemetry.InvalidEnabled || telemetry.InvalidPort;
+            label_ArchipelagoInvalidSettings.Visible = telemetry.InvalidEnabled || telemetry.InvalidPort || telemetry.InvalidVerbose;
 
             RsModsLimits.ApplyToUiControls(
                 nUpDown_VolumeInterval,

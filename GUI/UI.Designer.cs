@@ -6927,7 +6927,7 @@ namespace RSMods
             this.label_ArchipelagoHelp.Name = "label_ArchipelagoHelp";
             this.label_ArchipelagoHelp.Size = new System.Drawing.Size(547, 39);
             this.label_ArchipelagoHelp.TabIndex = 4;
-            this.label_ArchipelagoHelp.Text = "Settings save automatically. Restart Rocksmith to apply changes.\r\nDefault port: 53513. Connections are restricted to this computer.\r\nTelemetry currently requires the development Debug DLL; Release DLLs keep it disabled.";
+            this.label_ArchipelagoHelp.Text = "Settings save automatically. Restart Rocksmith to apply changes.\r\nDefault port: 53513. Connections are restricted to this computer.\r\nTelemetry is opt-in in Debug and Release. Only the validated Remastered executable is supported.";
             //
             // label_ArchipelagoInvalidSettings
             //

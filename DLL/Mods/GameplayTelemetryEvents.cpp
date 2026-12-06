@@ -10,7 +10,6 @@
 #include <iterator>
 #include <string>
 
-#ifdef _DEBUG
 namespace {
     // Only these three pass-through observers remain. Detours/trampolines live
     // until process exit. Hook work is bounded integer/POD work with no logging.
@@ -119,14 +118,10 @@ namespace {
         LOG_INFO("[TelemetryHooks] hook=" << name << " installed=1" << std::endl);
     }
 
-    void InstallNativePauseBranches(DWORD checksum) {
+    bool InstallNativePauseBranches() {
         // Derived from the tester-confirmed November 28 Resume/Restart caller trace.
         // The compare literal AND accepted branch bytes must match before patching.
         const uintptr_t image = reinterpret_cast<uintptr_t>(GetModuleHandleA(nullptr));
-        if (checksum != 0x00B13D7C || image != 0x00400000) {
-            LOG_WARNING("[TelemetryNativeAction] skipped=unsupported_image" << std::endl);
-            return;
-        }
         constexpr BYTE resumeCompare[] = {0x68,0x18,0x37,0x1B,0x01,0x50,0xFF,0xD6,
             0x83,0xC4,0x0C,0x85,0xC0,0x75,0x20};
         constexpr BYTE resumeBranch[] = {0x8B,0xCF,0xE8,0xC4,0x03,0x00,0x00,
@@ -150,17 +145,18 @@ namespace {
             << " resume_signature=" << resumeMatches << " restart_signature=" << restartMatches << std::endl);
         // Resume relocates MOV ECX,EDI + CALL rel32. Restart relocates MOV ESI,imm32.
         // Detours copies whole instructions and executes them before continuing.
-        if (resumeMatches) InstallOne("NativePause.Resume", originalNativeResume,
+        if (!resumeMatches || !restartMatches) return false;
+        InstallOne("NativePause.Resume", originalNativeResume,
             image + 0x0022BC85, &NativeResumeThunk, false);
-        if (restartMatches) InstallOne("NativePause.Restart", originalNativeRestart,
+        if (!originalNativeResume) return false;
+        InstallOne("NativePause.Restart", originalNativeRestart,
             image + 0x0022BD86, &NativeRestartThunk, false);
+        return originalNativeResume && originalNativeRestart;
     }
 
 }
-#endif
 
-void GameplayTelemetryEvents::Install() {
-#ifdef _DEBUG
+bool GameplayTelemetryEvents::Install() {
     LOG_INFO("[TelemetryHooks] installer_schema=3 retained_hooks=3" << std::endl);
     char executable[MAX_PATH]{};
     DWORD headerChecksum = 0;
@@ -168,11 +164,10 @@ void GameplayTelemetryEvents::Install() {
     GetModuleFileNameA(nullptr, executable, MAX_PATH);
     // These action branches and loft layout were validated on Remastered only.
     if (MapFileAndCheckSumA(executable, &headerChecksum, &checksum) != CHECKSUM_SUCCESS ||
-        checksum != 0x00B13D7C) {
+        !SupportsImage(checksum, reinterpret_cast<uintptr_t>(GetModuleHandleA(nullptr)))) {
         LOG_WARNING("[TelemetryHooks] skipped_all=unsupported_executable" << std::endl);
-        return;
+        return false;
     }
-    InstallNativePauseBranches(checksum);
     const uintptr_t loft = Offsets::func_loftPostFxSetState.GetValue();
     // Existing UltrawideRRDim target signature and RET 8 guard, no new offset.
     constexpr BYTE loftPrefix[] = {0x55,0x8B,0xEC,0x53,0x8B,0x5D,0x08,0x83,
@@ -180,17 +175,18 @@ void GameplayTelemetryEvents::Install() {
     constexpr BYTE loftReturn[] = {0xC2,0x08,0x00};
     if (loft && MemUtil::MatchesBytes(loft, loftPrefix) &&
         MemUtil::MatchesBytes(loft + 0x2A9, loftReturn)) {
+        // Validate every required signature before patching any target.
+        if (!InstallNativePauseBranches()) return false;
         // Observe the target without taking ownership of the ultrawide CALL site.
         InstallOne("LoftPostFxState", originalLoftState, loft, &LoftStateThunk);
     }
     else {
         LOG_WARNING("[TelemetryHooks] skipped=LoftPostFxState reason=signature_mismatch" << std::endl);
     }
-#endif
+    return originalNativeResume && originalNativeRestart && originalLoftState;
 }
 
 void GameplayTelemetryEvents::SetEnabled(bool value) {
-#ifdef _DEBUG
     if (value) {
         InterlockedExchange(&nativeResumeCount, 0);
         InterlockedExchange(&nativeRestartCount, 0);
@@ -199,14 +195,10 @@ void GameplayTelemetryEvents::SetEnabled(bool value) {
     }
     // Keep the latest state across enable/disable, since the hook is process-lifetime.
     enabled = value;
-#else
-    (void)value;
-#endif
 }
 
-GameplayTelemetryEvents::Observation GameplayTelemetryEvents::Drain(std::string_view menuAtDrain) {
+GameplayTelemetryEvents::Observation GameplayTelemetryEvents::Drain(std::string_view menuAtDrain, bool verbose) {
     Observation observation;
-#ifdef _DEBUG
     observation.resumeHookInstalled = originalNativeResume != nullptr;
     observation.restartHookInstalled = originalNativeRestart != nullptr;
     observation.rrHookInstalled = originalLoftState != nullptr;
@@ -216,7 +208,7 @@ GameplayTelemetryEvents::Observation GameplayTelemetryEvents::Drain(std::string_
     observation.rrEntries = static_cast<uint32_t>(InterlockedExchange(&rrEntryCount, 0));
     const LONG state = InterlockedCompareExchange(&observedLoftState, 0, 0);
     if (observation.rrHookInstalled && state >= 0) observation.loftState = static_cast<uint32_t>(state);
-    if (!enabled) return observation;
+    if (!enabled || !verbose) return observation;
     const ULONGLONG now = GetTickCount64();
     if (observation.resumeCount || observation.restartCount) {
         LOG_INFO("[TelemetryNativeAction] observed_at_uptime_ms=" << now
@@ -233,8 +225,5 @@ GameplayTelemetryEvents::Observation GameplayTelemetryEvents::Drain(std::string_
             << " menu_at_drain=" << std::quoted(std::string(menuAtDrain))
             << " timing=framework_drain state=latest_observation order_within_interval=unknown" << std::endl);
     }
-#else
-    (void)menuAtDrain;
-#endif
     return observation;
 }

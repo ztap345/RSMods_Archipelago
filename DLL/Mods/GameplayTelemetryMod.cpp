@@ -264,28 +264,35 @@ bool GameplayTelemetryMod::IsEnabled(const ModContext&) const {
 
 void GameplayTelemetryMod::OnInitialize(ModContext&) {
 #ifdef _DEBUG
-    constexpr bool supportedBuild = true;
+    constexpr bool debugBuild = true;
 #else
-    constexpr bool supportedBuild = false;
+    constexpr bool debugBuild = false;
 #endif
-    const auto config = GameplayTelemetryConfig::Read("RSMods.ini", supportedBuild);
+    const auto config = GameplayTelemetryConfig::Read("RSMods.ini");
     startupEnabled = config.enabled;
+    startupVerbose = config.verbose;
     startupPort = TelemetryPort(config.port);
-    LOG_INFO("[TelemetryConfig] startup_schema=1 enabled=" << startupEnabled
-        << " debug_build=" << supportedBuild << " ini_loaded=" << config.fileLoaded
-        << " invalid_value=" << config.invalidValue << " port=" << startupPort
-        << " invalid_port=" << config.invalidPort << " restart_required=1" << std::endl);
+    if (config.invalidVerbose) {
+        LOG_WARNING("[TelemetryConfig] invalid VerboseTelemetry; expected 0 or 1; verbose logging disabled" << std::endl);
+    }
     if (config.invalidPort) {
         LOG_WARNING("[TelemetryConfig] invalid TelemetryPort; expected 1..65535; using_default=53513" << std::endl);
     }
     if (config.invalidValue) {
         LOG_WARNING("[TelemetryConfig] invalid EnableTelemetry; expected 0 or 1; disabled" << std::endl);
     }
-    if (!startupEnabled) {
-        LOG_INFO("[TelemetryConfig] hooks=skipped sampling=skipped tcp=skipped" << std::endl);
-        return;
+    if (startupEnabled && !GameplayTelemetryEvents::Install()) {
+        startupEnabled = false;
+        LOG_WARNING("[TelemetryConfig] enabled=0 reason=required_hooks_unavailable sampling=skipped tcp=skipped" << std::endl);
     }
-    GameplayTelemetryEvents::Install();
+    LOG_INFO("[TelemetryConfig] startup_schema=2 enabled=" << startupEnabled
+        << " requested_enabled=" << config.enabled << " debug_build=" << debugBuild << " ini_loaded=" << config.fileLoaded
+        << " invalid_value=" << config.invalidValue << " port=" << startupPort
+        << " invalid_port=" << config.invalidPort << " verbose=" << startupVerbose
+        << " invalid_verbose=" << config.invalidVerbose << " restart_required=1" << std::endl);
+    if (!config.enabled) {
+        LOG_INFO("[TelemetryConfig] hooks=skipped sampling=skipped tcp=skipped" << std::endl);
+    }
 }
 
 void GameplayTelemetryMod::OnEnabled(ModContext&) {
@@ -317,7 +324,7 @@ void GameplayTelemetryMod::OnEnabled(ModContext&) {
 
 void GameplayTelemetryMod::OnTick(ModContext& context) {
     if (!startupEnabled) return;
-    const auto native = GameplayTelemetryEvents::Drain(GameState::currentMenu);
+    const auto native = GameplayTelemetryEvents::Drain(GameState::currentMenu, startupVerbose);
     if (context.phase == Framework::GamePhase::Loading || !GameState::GameLoaded.load()) {
         LogAttemptChanges(attemptTracker.Stop("game_not_loaded"), GameState::currentMenu);
         const auto loadingNow = std::chrono::steady_clock::now();
@@ -451,7 +458,7 @@ void GameplayTelemetryMod::OnTick(ModContext& context) {
                 now - candidateLastSeenAt).count();
     }
 
-    if (previewChanged || arrangementChanged || !havePreviousMenu) {
+    if (startupVerbose && (previewChanged || arrangementChanged || !havePreviousMenu)) {
         LOG_INFO("[TelemetryIdentity] elapsed_ms=" << elapsedMs << " uptime_ms=" << GetTickCount64()
             << " menu=" << std::quoted(menu)
             << " raw_preview_status=" << (previewEvent ? "readable" : "unavailable")
@@ -487,35 +494,37 @@ void GameplayTelemetryMod::OnTick(ModContext& context) {
         {"misses", noteCounts.counters->misses}, {"total", noteCounts.counters->Total()}} : Json(nullptr);
     bridge.PublishSnapshot(std::move(snapshot));
 
-    LOG_INFO(
-        "[Telemetry] elapsed_ms=" << elapsedMs
-        << " uptime_ms=" << GetTickCount64()
-        << " phase=" << phase
-        << " event=" << event
-        << " previous_menu=\"" << previousMenu << "\""
-        << " menu=\"" << menu << "\""
-        << " selected_s=" << FormatTimer(selectedTimer)
-        << " timer_source=" << timerSource
-        << " grey_note_s=" << FormatTimer(greyTimer)
-        << " " << noteCounts.fields
-        << " loft_state=" << (native.loftState ? std::to_string(*native.loftState) : "unknown")
-        << " rr_active=" << (native.loftState ? (*native.loftState == 19 ? "1" : "0") : "unknown")
-        << " rr_source=loft_state"
-        << " resume_hook=" << native.resumeHookInstalled
-        << " restart_hook=" << native.restartHookInstalled
-        << " rr_hook=" << native.rrHookInstalled
-        << " attempt_id=" << attempt.id
-        << " attempt_open=" << attempt.open
-        << " attempt_eligible=" << attempt.eligible
-        << " attempt_active_ms=" << attempt.activeMs
-        << " attempt_invalid_reason=" << attempt.invalidReason
-        << " retained_result_attempt_id=" << (retainedResult ? retainedResult->attempt.id : 0)
-        << " retained_result_completion_candidate=" << (retainedResult && retainedResult->attempt.eligible)
-        << " retained_result_counters_status=" << (retainedResult ? retainedResult->CounterStatus() : "none")
-        << " grey_note_regressed=" << greyRegressed
-        << " position_regressed=" << positionRegressed
-        << " note_count_decreased=" << noteCountDecreased
-        << std::endl);
+    if (startupVerbose) {
+        LOG_INFO(
+            "[Telemetry] elapsed_ms=" << elapsedMs
+            << " uptime_ms=" << GetTickCount64()
+            << " phase=" << phase
+            << " event=" << event
+            << " previous_menu=\"" << previousMenu << "\""
+            << " menu=\"" << menu << "\""
+            << " selected_s=" << FormatTimer(selectedTimer)
+            << " timer_source=" << timerSource
+            << " grey_note_s=" << FormatTimer(greyTimer)
+            << " " << noteCounts.fields
+            << " loft_state=" << (native.loftState ? std::to_string(*native.loftState) : "unknown")
+            << " rr_active=" << (native.loftState ? (*native.loftState == 19 ? "1" : "0") : "unknown")
+            << " rr_source=loft_state"
+            << " resume_hook=" << native.resumeHookInstalled
+            << " restart_hook=" << native.restartHookInstalled
+            << " rr_hook=" << native.rrHookInstalled
+            << " attempt_id=" << attempt.id
+            << " attempt_open=" << attempt.open
+            << " attempt_eligible=" << attempt.eligible
+            << " attempt_active_ms=" << attempt.activeMs
+            << " attempt_invalid_reason=" << attempt.invalidReason
+            << " retained_result_attempt_id=" << (retainedResult ? retainedResult->attempt.id : 0)
+            << " retained_result_completion_candidate=" << (retainedResult && retainedResult->attempt.eligible)
+            << " retained_result_counters_status=" << (retainedResult ? retainedResult->CounterStatus() : "none")
+            << " grey_note_regressed=" << greyRegressed
+            << " position_regressed=" << positionRegressed
+            << " note_count_decreased=" << noteCountDecreased
+            << std::endl);
+    }
 
     previousMenu = menu;
     havePreviousMenu = true;
@@ -525,7 +534,7 @@ void GameplayTelemetryMod::OnTick(ModContext& context) {
 void GameplayTelemetryMod::OnDisabled(ModContext&) {
     if (!startupEnabled) return;
     LogAttemptChanges(attemptTracker.Stop("observer_disabled"), GameState::currentMenu);
-    GameplayTelemetryEvents::Drain(GameState::currentMenu);
+    GameplayTelemetryEvents::Drain(GameState::currentMenu, startupVerbose);
     GameplayTelemetryEvents::SetEnabled(false);
     bridge.Stop();
     LOG_INFO("[Telemetry] Observation stopped." << std::endl);
@@ -543,7 +552,7 @@ void GameplayTelemetryMod::OnDisabled(ModContext&) {
 void GameplayTelemetryMod::OnShutdown(ModContext&) {
     if (!startupEnabled) return;
     LogAttemptChanges(attemptTracker.Stop("observer_shutdown"), GameState::currentMenu);
-    GameplayTelemetryEvents::Drain(GameState::currentMenu);
+    GameplayTelemetryEvents::Drain(GameState::currentMenu, startupVerbose);
     GameplayTelemetryEvents::SetEnabled(false);
     bridge.Stop();
 }

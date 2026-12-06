@@ -22,19 +22,23 @@ namespace GameplayTelemetryConfig {
         bool fileLoaded;
         uint16_t port;
         bool invalidPort;
+        bool verbose;
+        bool invalidVerbose;
     };
 
-    inline Startup Read(const char* path, bool supportedBuild) {
+    inline Startup Read(const char* path) {
         CSimpleIniA ini;
         ini.SetUnicode();
         const bool loaded = ini.LoadFile(path) >= 0;
         const char* value = ini.GetValue("Archipelago", "EnableTelemetry", nullptr);
-        // Preserve the existing Debug default. Release never installs these hooks.
-        const std::string_view text(value ? value : "1");
+        // Explicit opt-in in every configuration. Existing EnableTelemetry=1 is retained.
+        const std::string_view text(value ? value : "0");
         const bool valid = text == "0" || text == "1";
         bool invalidPort = false;
         const char* portValue = ini.GetValue("Archipelago", "TelemetryPort", nullptr);
         const auto port = portValue ? ParsePort(portValue, defaultPort, invalidPort) : defaultPort;
-        return {supportedBuild && text == "1", !valid, loaded, port, invalidPort};
+        const std::string_view verbose(ini.GetValue("Archipelago", "VerboseTelemetry", "0"));
+        const bool validVerbose = verbose == "0" || verbose == "1";
+        return {text == "1", !valid, loaded, port, invalidPort, verbose == "1", !validVerbose};
     }
 }

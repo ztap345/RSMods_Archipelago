@@ -167,25 +167,38 @@ The DLL (`DLL/Settings.cpp`) and GUI both read/write the same `RSMods.ini` in th
 
 Format is standard INI: `[Section]` then `Key = Value` (spaces around `=` are fine).
 
-### `[Archipelago]` (development telemetry)
+### `[Archipelago]` (read-only gameplay telemetry)
 
 The launcher's **Archipelago** tab saves these startup settings automatically. Restart
-Rocksmith to apply either change. Telemetry requires the development Debug DLL; Release
-DLLs keep it disabled. Networking stays on loopback, with one read-only telemetry consumer.
+Rocksmith to apply either change. Debug and Release Win32 builds support explicit opt-in
+on the validated Remastered image. Networking stays on loopback, with one read-only consumer.
 The tab and controls are declared in `UI.Designer.cs`, with saved values loaded in
 `PriorSettings_LoadModSettings` and named save handlers in `UI.cs`, following the existing
 WinForms structure.
 
 | Key | Default | Values | Info |
 | --- | ------- | ------ | ---- |
-| `EnableTelemetry` | `1` in Debug | `0` / `1` | Disabled skips observers, sampling and the TCP listener. Invalid values disable telemetry. |
+| `EnableTelemetry` | `0` in both builds | `0` / `1` | Explicit opt-in. Disabled skips observers, sampling and TCP. Invalid values disable telemetry. Existing explicit `1` is honored. |
 | `TelemetryPort` | `53513` | integer `1`–`65535` | Must match the external client's `--telemetry-port`. Invalid values fall back to `53513` with a warning. |
+| `VerboseTelemetry` | `0` | `0` / `1` | Optional detailed identity/heartbeat/native-drain logs; INI-only and restart-required. The GUI preserves this setting. Invalid values stay quiet. |
 
 The existing diagnostic `RSMODS_TELEMETRY_PORT` environment override takes priority over
 the INI port. An invalid override falls back to the configured INI port. Normal launcher
 use needs no environment variable. Port and enable state are latched at process startup;
 these controls do not send a live update/unhook request. Other launcher settings saves
 preserve this section. Resetting all mod settings restores the defaults above.
+
+Startup, hook failures, attempt changes, one result summary per completion and TCP lifecycle
+messages remain available in quiet mode. File logging retains the existing RSMods convention:
+create `RSMods_debug.txt` beside the game executable before launch to opt into a log file.
+Release does not allocate a debug console. Verbosity changes logging only; timing, retained
+counters, IPC snapshots/results and future-check signals remain available in both modes.
+
+Executable checksum/image-base and all three required byte signatures are checked before
+patching. If support/installation checks fail, the telemetry module stays inactive without
+sampling or TCP. Any observer already installed before an allocation/detour failure remains
+valid until process exit; no live unhook is attempted. This is support for the tested
+Remastered executable, not a claim of Learn & Play or other-build compatibility.
 
 The GUI remains part of the existing `RSMods.sln` / `GUI/GUI.csproj` build. The solution's
 Debug/Win32 configuration maps the GUI to Debug/x64. For a controlled local build from
@@ -436,9 +449,9 @@ Used by the RSMods GUI only (not read by the game DLL).
 
 * If you have any questions, feel free to reach us in the [r/Rocksmith Discord](https://rocksmith.rocks/discord) in the #rsmods channel.
 
-## Development gameplay telemetry
+## Read-only gameplay telemetry
 
-The Debug Win32 build includes a read-only observer for the tested Rocksmith 2014
+Debug and Release Win32 builds include an opt-in observer for the tested Rocksmith 2014
 Remastered executable. It tracks Learn a Song attempts, pause/Resume, Restart, RR
 invalidation, arrangement IDs and retained completion counters. It publishes protocol-1
 newline-delimited JSON on loopback TCP port 53513. The bridge accepts negotiation and
@@ -453,10 +466,30 @@ EnableTelemetry=0
 ```
 
 Use `1` to enable. Close/relaunch Rocksmith after a change. Disabled startup skips native
-observer installation, sampling and TCP startup. Missing key preserves the Debug-enabled
-default; invalid values disable and log a warning. Release remains disabled. The setting
-is not yet exposed in the launcher. Check the `[TelemetryConfig]` startup records to
-confirm the chosen mode. Executable signature checks still determine hook compatibility.
+observer installation, sampling and TCP startup. Missing/invalid keys default disabled
+in both configurations. The setting is exposed in the launcher's Archipelago tab.
+`VerboseTelemetry=1` enables detailed diagnostics; default `0` retains concise lifecycle,
+attempt and result logs. Check startup_schema=2: enabled is the effective supported state,
+requested_enabled is the INI request and debug_build identifies the binary configuration.
+Both the existing executable guard and all required signatures must match.
+
+Build the existing DLL project as Release/Win32 in Visual Studio, or from the workspace:
+
+```bash
+RSMODS_CONFIGURATION=Release bash ./build-rsmods.sh
+```
+
+The existing helper defaults to Debug for development, accepts only Debug/Release and keeps
+deployment separate. Both configurations use Installer/Resources/xinput1_3.dll and .pdb;
+the last successful build supplies those artifacts. Deploy the successful Release build
+with Rocksmith closed. No new build script or dependency is introduced.
+
+The December 5 Release/Win32 runtime sequence passed on the tested Remastered executable:
+disabled startup skipped observers/sampling/TCP; enabled quiet mode installed all three
+observers, distinguished restart and RR invalidation, and reported a clean song completion.
+The installed stock AP client recovered the same checked assignment after restart without
+a second item. This is functional evidence for that configuration; other game builds remain
+outside the validated image/signature set.
 
 The bridge keeps a bounded process-local journal of 256 results; losing the game process
 can lose results not yet received. External consumers own durable storage and AP networking.

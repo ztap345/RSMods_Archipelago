@@ -6,6 +6,10 @@
 
 // Read-only native observations. Native detours live until process exit.
 namespace GameplayTelemetryEvents {
+    // The only executable/layout with runtime evidence. Do not infer support from build mode.
+    inline bool SupportsImage(uint32_t checksum, uintptr_t imageBase) {
+        return checksum == 0x00B13D7C && imageBase == 0x00400000;
+    }
     struct Observation {
         std::optional<uint32_t> loftState;
         uint32_t resumeCount = 0;
@@ -17,7 +21,7 @@ namespace GameplayTelemetryEvents {
         bool rrHookInstalled = false;
     };
 
-    void Install();
+    bool Install();
     void SetEnabled(bool enabled);
-    Observation Drain(std::string_view menuAtDrain);
+    Observation Drain(std::string_view menuAtDrain, bool verbose = false);
 }

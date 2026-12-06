@@ -9,11 +9,14 @@ namespace RSMods.Archipelago
     {
         public const string EnabledIdentifier = "EnableTelemetry = ";
         public const string PortIdentifier = "TelemetryPort = ";
+        public const string VerboseIdentifier = "VerboseTelemetry = ";
         public const int DefaultPort = 53513;
-        public bool Enabled { get; private set; } = true; // Preserve the native Debug default.
+        public bool Enabled { get; private set; } // Explicit opt-in in both native build configurations.
+        public bool Verbose { get; private set; }
         public int Port { get; private set; } = DefaultPort;
         public bool InvalidEnabled { get; private set; }
         public bool InvalidPort { get; private set; }
+        public bool InvalidVerbose { get; private set; }
 
         public static TelemetrySettings Read(string path)
         {
@@ -43,6 +46,11 @@ namespace RSMods.Archipelago
                     settings.InvalidPort = !int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int port)
                         || port < 1 || port > ushort.MaxValue;
                     settings.Port = settings.InvalidPort ? DefaultPort : port;
+                }
+                else if (key.Equals("VerboseTelemetry", StringComparison.OrdinalIgnoreCase))
+                {
+                    settings.InvalidVerbose = value != "0" && value != "1";
+                    settings.Verbose = value == "1";
                 }
             }
             return settings;

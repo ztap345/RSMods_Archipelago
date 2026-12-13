@@ -169,6 +169,10 @@ Format is standard INI: `[Section]` then `Key = Value` (spaces around `=` are fi
 
 ### `[Archipelago]` (read-only gameplay telemetry)
 
+The canonical [shared roadmap](https://github.com/ztap345/Rocksmith2014-Archipelago/blob/main/docs/roadmap.md)
+and [development history](https://github.com/ztap345/Rocksmith2014-Archipelago/blob/main/docs/development-history.md)
+live in the standalone APWorld/client repository. Use that plan for cross-repository work.
+
 The launcher's **Archipelago** tab saves these startup settings automatically. Restart
 Rocksmith to apply either change. Debug and Release Win32 builds support explicit opt-in
 on the validated Remastered image. Networking stays on loopback, with one read-only consumer.

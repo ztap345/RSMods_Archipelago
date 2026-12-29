@@ -9,7 +9,8 @@
 #include "../MemUtil.hpp"
 #include "../Offsets.hpp"
 
-#include "../NoteData.h"
+#include "../GameReads/GameplayTelemetryReads.hpp"
+#include "../GameFolderPath.hpp"
 
 #include <cmath>
 #include <optional>
@@ -124,30 +125,7 @@ namespace {
         LOG_INFO(fields.str() << std::endl);
     }
 
-    // Same existing chains, with fault-contained reads at every step.
-    uintptr_t ResolveObservedPointer(uintptr_t root, std::span<const unsigned int> offsets) {
-        uintptr_t address = root;
-        for (const unsigned int offset : offsets) {
-            uintptr_t next = 0;
-            if (!MemUtil::TryRead(address, next) || !next ||
-                next > UINTPTR_MAX - offset) {
-                return 0;
-            }
-            address = next + offset;
-        }
-        return address;
-    }
-
-    std::optional<float> ReadTimer(uintptr_t root, std::span<const unsigned int> offsets) {
-        const uintptr_t address = ResolveObservedPointer(root, offsets);
-
-        float seconds = 0.0f;
-        if (!MemUtil::TryRead(address, seconds) || !std::isfinite(seconds)) {
-            return std::nullopt;
-        }
-
-        return seconds;
-    }
+    namespace Reads = GameplayTelemetryReads;
 
     std::string FormatTimer(const std::optional<float>& timer) {
         if (!timer) {
@@ -170,15 +148,13 @@ namespace {
             menu == "RiffRepeater_AdvancedSettings";
         if (!established && !experimental) return {"notes_status=skipped", std::nullopt};
 
-        const uintptr_t address = ResolveObservedPointer(
-            Offsets::baseHandle + Offsets::ptr_noteData, Offsets::ptr_noteDataOffsets);
-        LearnASongNoteData snapshot{};
-        if (!MemUtil::TryRead(address, snapshot)) {
+        const auto snapshot = Reads::Notes(MemUtil::LiveMemory(), Offsets::baseHandle);
+        if (!snapshot) {
             return {"notes_status=unavailable", std::nullopt};
         }
 
-        const int32_t hits = snapshot.getTotalNotesHit();
-        const int32_t misses = snapshot.getTotalNotesMissed();
+        const int32_t hits = snapshot->getTotalHits();
+        const int32_t misses = snapshot->getTotalMisses();
 
         const int64_t total = static_cast<int64_t>(hits) + misses;
 
@@ -225,8 +201,8 @@ namespace {
     }
 
     std::optional<std::string> ReadPreviewEvent() {
-        return ReadBoundedString(ResolveObservedPointer(
-            Offsets::baseHandle + Offsets::ptr_previewName, Offsets::ptr_previewNameOffsets), 256);
+        return ReadBoundedString(MemUtil::LiveMemory().FollowChain(
+            Offsets::baseHandle + Offsets::ptr_previewName, Offsets::ptr_previewNameOffsets).value_or(0), 256);
     }
 
     struct ArrangementObservation {
@@ -239,9 +215,9 @@ namespace {
         // The external catalog resolves this ID to the arrangement's route/variant.
         // The memory layout remains specific to the tested Remastered executable.
         // https://github.com/kokolihapihvi/RockSnifferLib/blob/master/RSHelpers/MemoryOffsets.cs
-        constexpr unsigned int arrangementOffsets[] = {0x18, 0x18, 0x0C, 0x1C0, 0x0};
-        const uintptr_t root = Offsets::baseHandle + Offsets::ptr_timer;
-        const auto arrangement = ReadBoundedString(ResolveObservedPointer(root, arrangementOffsets), 64);
+        const auto address = MemUtil::LiveMemory().FollowChain(Offsets::baseHandle + Reads::kSongRoot,
+            Reads::kArrangement);
+        const auto arrangement = ReadBoundedString(address.value_or(0), 64);
         const bool arrangementHex32 = arrangement && arrangement->size() == 32 &&
             std::all_of(arrangement->begin(), arrangement->end(), [](unsigned char character) {
                 return std::isxdigit(character) != 0;
@@ -258,6 +234,19 @@ namespace {
 
 using Framework::ModContext;
 
+Framework::SettingDefs GameplayTelemetryMod::Settings() const {
+    return {
+        Framework::Toggle("EnableTelemetry", "Archipelago")
+            .Ini("Archipelago", "EnableTelemetry").Default("0")
+            .Heading(Framework::SettingHeading::GameAndWindow)
+            .Hint("Send gameplay data to the local Archipelago client on Remastered. Restart Rocksmith to apply."),
+        Framework::Numeric("TelemetryPort", "TCP port")
+            .Ini("Archipelago", "TelemetryPort").Default(std::to_string(GameplayTelemetryConfig::defaultPort))
+            .Range(1, 65535).ListedUnder("EnableTelemetry")
+            .Hint("Match the Archipelago client's telemetry port. Restart Rocksmith to apply.")
+    };
+}
+
 bool GameplayTelemetryMod::IsEnabled(const ModContext&) const {
     return startupEnabled;
 }
@@ -268,7 +257,7 @@ void GameplayTelemetryMod::OnInitialize(ModContext&) {
 #else
     constexpr bool debugBuild = false;
 #endif
-    const auto config = GameplayTelemetryConfig::Read("RSMods.ini");
+    const auto config = GameplayTelemetryConfig::Read(RSModsIniPath().c_str());
     startupEnabled = config.enabled;
     startupVerbose = config.verbose;
     startupPort = TelemetryPort(config.port);
@@ -382,15 +371,9 @@ void GameplayTelemetryMod::OnTick(ModContext& context) {
         timerSource = "pre_song_tuner";
     }
     else if (inSongModes || inReview) {
-        baseTimer = ReadTimer(
-            Offsets::baseHandle + Offsets::ptr_timer,
-            Offsets::ptr_timerBaseOffsets
-        );
-
-        rareTimer = ReadTimer(
-            Offsets::baseHandle + Offsets::ptr_timerRare,
-            Offsets::ptr_timerRareOffsets
-        );
+        const auto& memory = MemUtil::LiveMemory();
+        baseTimer = Reads::Timer(memory, Offsets::baseHandle + Reads::kSongRoot, Reads::kBaseTimer);
+        rareTimer = Reads::Timer(memory, Offsets::baseHandle + Reads::kRareRoot, Reads::kRareTimer);
 
         timerSource = "unavailable";
 
@@ -433,8 +416,7 @@ void GameplayTelemetryMod::OnTick(ModContext& context) {
 
     std::optional<float> greyTimer;
     if (observeMarkers) {
-        greyTimer = ReadTimer(Offsets::baseHandle + Offsets::ptr_greyOutNoteTimer,
-            Offsets::ptr_greyOutNoteTimerOffsets);
+        greyTimer = Reads::Timer(MemUtil::LiveMemory(), Offsets::baseHandle + Reads::kSongRoot, Reads::kGreyTimer);
     }
 
     const bool nativeChanged = attemptChanges.count != 0 || native.loftState != previousLoftState || native.loftTransitions != 0 ||

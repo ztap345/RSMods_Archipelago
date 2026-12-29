@@ -26,7 +26,8 @@ namespace GameplayTelemetryConfig {
         bool invalidVerbose;
     };
 
-    inline Startup Read(const char* path) {
+    template <typename Char>
+    inline Startup Read(const Char* path) {
         CSimpleIniA ini;
         ini.SetUnicode();
         const bool loaded = ini.LoadFile(path) >= 0;

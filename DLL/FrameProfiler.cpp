@@ -1,24 +1,30 @@
 #include "stdafx.h"
 #include "FrameProfiler.hpp"
+
+#ifdef _DEBUG
+
+#include "GameFolderPath.hpp"
+
 #include <Psapi.h>
 #include <deque>
 
 namespace FrameProfiler {
 	namespace {
-		constexpr size_t stackWords = 96;			// Stack scanned per sample for return addresses
-		constexpr size_t maxReturns = 8;			// Return addresses kept per sample
-		constexpr size_t maxFrameSamples = 8192;	// Samples kept for one frame (8s at 1ms)
-		constexpr size_t frameRing = 1 << 16;
-		constexpr size_t dipsKept = 300;
-		constexpr double dipMinimumMs = 12.0;		// Never call a frame faster than this a dip
-		constexpr double dipFactor = 2.0;			// A dip takes this many times the recent average frame
-		constexpr ULONGLONG reportIntervalMs = 10000;
+		// Stack words scanned per sample for return addresses, and how many of those are kept.
+		constexpr size_t kStackWords = 96;
+		constexpr size_t kMaxReturns = 8;
+		// Samples kept for one frame: 8 seconds at 1 ms.
+		constexpr size_t kMaxFrameSamples = 8192;
+		constexpr size_t kFrameRing = 1 << 16;
+		constexpr size_t kDipsKept = 300;
+		// A dip is longer than this and than kDipFactor times the recent average frame.
+		constexpr double kDipMinimumMs = 12.0;
+		constexpr double kDipFactor = 2.0;
+		constexpr ULONGLONG kReportIntervalMs = 10000;
 
 		struct RawSample {
-			uint32_t frame;
 			uintptr_t eip;
-			uintptr_t esp;
-			uint32_t stack[stackWords];
+			uint32_t stack[kStackWords];
 		};
 
 		struct Dip {
@@ -28,158 +34,229 @@ namespace FrameProfiler {
 			std::vector<std::pair<size_t, uintptr_t>> top;
 		};
 
+		using Histogram = std::map<uintptr_t, size_t>;
+
+		// Written by the render thread at each EndScene, read by the sampler.
 		std::atomic<bool> started = false;
 		std::atomic<uint32_t> frameNumber = 0;
-		std::unique_ptr<std::atomic<int64_t>[]> frameStart;	// QPC at each EndScene
+		std::unique_ptr<std::atomic<int64_t>[]> frameStart;
+
+		// Set once before the sampler starts.
 		HANDLE target = nullptr;
 		LARGE_INTEGER frequency{};
 		int64_t startTime = 0;
+		uintptr_t gameBase = 0;
+		uintptr_t gameEnd = 0;
 
-		std::vector<RawSample> pending; // Samples of the frame in progress; allocated once
+		// Sampler thread only. pending is allocated once, before the first sample.
+		std::vector<RawSample> pending;
 		size_t pendingCount = 0;
 		uint32_t pendingFrame = 0;
-
-		uintptr_t gameBase = 0, gameEnd = 0;
-		std::map<uintptr_t, size_t> allEips, dipEips, dipInclusive, dipCallers;
+		Histogram allEips;
+		Histogram dipEips;
+		Histogram dipInclusive;
+		Histogram dipCallers;
 		std::deque<Dip> dips;
-		size_t totalSamples = 0, dipSamples = 0, framesSeen = 0, dipCount = 0;
+		size_t totalSamples = 0;
+		size_t dipSamples = 0;
+		size_t framesSeen = 0;
+		size_t dipCount = 0;
 		double averageMs = 0;
 		double totalFrameMs = 0;
 
-		std::string PathNextToGame(const std::string& fileName) {
-			char executable[MAX_PATH]{};
-			GetModuleFileNameA(NULL, executable, MAX_PATH);
-			std::string path(executable);
-			path.resize(path.find_last_of("\\/") + 1);
-			return path + fileName;
-		}
-
+		// module+0xRVA, plus the absolute address for the game's own code.
 		std::string Describe(uintptr_t address) {
-			HMODULE module = nullptr;
-			char name[MAX_PATH] = "?";
 			std::ostringstream out;
-			if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCSTR>(address), &module)) {
-				GetModuleFileNameA(module, name, MAX_PATH);
-				const char* file = strrchr(name, '\\');
-				out << (file ? file + 1 : name) << "+0x" << std::hex << (address - reinterpret_cast<uintptr_t>(module));
-				if (reinterpret_cast<uintptr_t>(module) == gameBase)
-					out << " (0x" << std::hex << address << ")";
+			HMODULE module = nullptr;
+			const DWORD flags = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
+			if (!GetModuleHandleExA(flags, reinterpret_cast<LPCSTR>(address), &module)) {
+				out << "0x" << std::hex << address;
 				return out.str();
 			}
-			out << "0x" << std::hex << address;
+
+			char name[MAX_PATH] = "?";
+			GetModuleFileNameA(module, name, MAX_PATH);
+			const char* file = strrchr(name, '\\');
+			const uintptr_t moduleBase = reinterpret_cast<uintptr_t>(module);
+			out << (file ? file + 1 : name) << "+0x" << std::hex << (address - moduleBase);
+			if (moduleBase == gameBase)
+				out << " (0x" << std::hex << address << ")";
+
 			return out.str();
 		}
 
-		/// Is address right after a CALL in the game's code? Weeds stale values out of the stack scan.
+		// Whether address follows a call in the game's code, which weeds stale values out of the stack scan.
 		bool IsGameReturnAddress(uintptr_t address) {
 			if (address < gameBase + 8 || address >= gameEnd)
 				return false;
+
 			uint8_t code[7]{};
 			if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(address - 7), code, sizeof(code), nullptr))
 				return false;
-			if (code[2] == 0xE8) // call rel32
-				return true;
-			const auto indirect = [&](int at) { return code[at] == 0xFF && (code[at + 1] & 0x38) == 0x10; };
-			return indirect(5) || indirect(4) || indirect(1) || indirect(0); // call r/m32 with 0, 1, 4 or 5 bytes after ModRM
+
+			// call rel32, or call r/m32 with 0, 1, 4 or 5 bytes after the ModRM byte.
+			const auto indirectCallAt = [&code](int at) {
+				return code[at] == 0xFF && (code[at + 1] & 0x38) == 0x10;
+			};
+			const bool directCall = code[2] == 0xE8;
+			const bool indirectCall = indirectCallAt(5) || indirectCallAt(4) || indirectCallAt(1) || indirectCallAt(0);
+			return directCall || indirectCall;
 		}
 
 		double FrameMs(uint32_t frame) {
-			const int64_t begin = frameStart[frame % frameRing].load();
-			const int64_t end = frameStart[(frame + 1) % frameRing].load();
-			return end > begin ? (end - begin) * 1000.0 / frequency.QuadPart : 0;
+			const int64_t begin = frameStart[frame % kFrameRing].load();
+			const int64_t end = frameStart[(frame + 1) % kFrameRing].load();
+			if (end <= begin)
+				return 0;
+
+			return (end - begin) * 1000.0 / frequency.QuadPart;
 		}
 
-		void WriteTop(std::ofstream& file, const std::map<uintptr_t, size_t>& counts, size_t total, size_t limit) {
+		double SecondsSinceStart(int64_t time) {
+			return (time - startTime) / static_cast<double>(frequency.QuadPart);
+		}
+
+		std::vector<std::pair<size_t, uintptr_t>> SortedByCount(const Histogram& counts) {
 			std::vector<std::pair<size_t, uintptr_t>> sorted;
 			for (const auto& [address, count] : counts)
 				sorted.push_back({ count, address });
+
 			std::sort(sorted.rbegin(), sorted.rend());
-			for (size_t i = 0; i < sorted.size() && i < limit; i++)
-				file << std::setw(8) << sorted[i].first << "  " << std::fixed << std::setprecision(1) << std::setw(5) << (total ? 100.0 * sorted[i].first / total : 0) << "%  " << Describe(sorted[i].second) << "\n";
+			return sorted;
 		}
 
-		/// Called by the sampler thread once the frame the pending samples belong to has ended.
+		// The game return addresses on a sample's stack, nearest caller first, without repeats.
+		std::vector<uintptr_t> GameReturnAddresses(const RawSample& sample) {
+			std::vector<uintptr_t> returns;
+			for (size_t word = 0; word < kStackWords && returns.size() < kMaxReturns; word++) {
+				const uintptr_t value = sample.stack[word];
+				const bool seen = std::find(returns.begin(), returns.end(), value) != returns.end();
+				if (!seen && IsGameReturnAddress(value))
+					returns.push_back(value);
+			}
+
+			return returns;
+		}
+
+		void CountDipSample(const RawSample& sample, Histogram& frameEips) {
+			dipEips[sample.eip]++;
+			frameEips[sample.eip]++;
+			dipSamples++;
+
+			const std::vector<uintptr_t> returns = GameReturnAddresses(sample);
+			if (!returns.empty())
+				dipCallers[returns[0]]++;
+			for (const uintptr_t address : returns)
+				dipInclusive[address]++;
+		}
+
+		void RememberDip(double ms, const Histogram& frameEips) {
+			Dip entry{ SecondsSinceStart(frameStart[pendingFrame % kFrameRing].load()), ms, pendingCount, SortedByCount(frameEips) };
+			if (entry.top.size() > 4)
+				entry.top.resize(4);
+
+			dips.push_back(std::move(entry));
+			if (dips.size() > kDipsKept)
+				dips.pop_front();
+			dipCount++;
+		}
+
+		// Files the pending samples once the frame they belong to has ended.
 		void FinishFrame() {
 			const double ms = FrameMs(pendingFrame);
-			const bool dip = framesSeen > 60 && ms > dipMinimumMs && ms > dipFactor * averageMs;
+			const bool dip = framesSeen > 60 && ms > kDipMinimumMs && ms > kDipFactor * averageMs;
 
-			std::map<uintptr_t, size_t> frameEips;
+			Histogram frameEips;
 			for (size_t i = 0; i < pendingCount; i++) {
-				const RawSample& sample = pending[i];
-				allEips[sample.eip]++;
+				allEips[pending[i].eip]++;
 				totalSamples++;
-				if (!dip)
-					continue;
-
-				dipEips[sample.eip]++;
-				frameEips[sample.eip]++;
-				dipSamples++;
-				std::vector<uintptr_t> returns;
-				for (size_t word = 0; word < stackWords && returns.size() < maxReturns; word++) {
-					const uintptr_t value = sample.stack[word];
-					if (IsGameReturnAddress(value) && std::find(returns.begin(), returns.end(), value) == returns.end())
-						returns.push_back(value);
-				}
-				if (!returns.empty())
-					dipCallers[returns[0]]++;
-				for (uintptr_t address : returns)
-					dipInclusive[address]++;
+				if (dip)
+					CountDipSample(pending[i], frameEips);
 			}
 
-			if (dip) {
-				Dip entry{ (frameStart[pendingFrame % frameRing].load() - startTime) / static_cast<double>(frequency.QuadPart), ms, pendingCount, {} };
-				for (const auto& [address, count] : frameEips)
-					entry.top.push_back({ count, address });
-				std::sort(entry.top.rbegin(), entry.top.rend());
-				if (entry.top.size() > 4)
-					entry.top.resize(4);
-				dips.push_back(std::move(entry));
-				if (dips.size() > dipsKept)
-					dips.pop_front();
-				dipCount++;
-			}
-			else if (ms > 0) {
+			if (dip)
+				RememberDip(ms, frameEips);
+			else if (ms > 0)
 				averageMs = framesSeen == 0 ? ms : averageMs * 0.97 + ms * 0.03;
-			}
+
 			if (ms > 0) {
 				framesSeen++;
 				totalFrameMs += ms;
 			}
+
 			pendingCount = 0;
 		}
 
-		void WriteReport() {
-			std::ofstream file(PathNextToGame("RSMods_profile_frames.txt"));
-			const double seconds = (frameStart[frameNumber.load() % frameRing].load() - startTime) / static_cast<double>(frequency.QuadPart);
-			file << "Frame profile: " << framesSeen << " frames over " << std::fixed << std::setprecision(1) << seconds << "s, average "
-				<< (framesSeen ? totalFrameMs / framesSeen : 0) << "ms (" << (totalFrameMs > 0 ? 1000.0 * framesSeen / totalFrameMs : 0) << " fps)\n";
-			file << "Dips (frame > " << dipMinimumMs << "ms and > " << dipFactor << "x the recent average, now " << averageMs << "ms): "
-				<< dipCount << " frames, " << dipSamples << " samples\n";
-			file << "Samples are ~1ms each, so a sample count is about the milliseconds spent there.\n\n";
+		void WriteTop(std::ofstream& file, const char* title, const Histogram& counts, size_t total, size_t limit) {
+			file << "\n=== " << title << " ===\n";
 
-			file << "=== Dips: top instructions ===\n";
-			WriteTop(file, dipEips, dipSamples, 150);
-			file << "\n=== Dips: nearest game caller (first return address on the stack) ===\n";
-			WriteTop(file, dipCallers, dipSamples, 100);
-			file << "\n=== Dips: on the stack anywhere (inclusive, return addresses) ===\n";
-			WriteTop(file, dipInclusive, dipSamples, 150);
+			const auto sorted = SortedByCount(counts);
+			for (size_t i = 0; i < sorted.size() && i < limit; i++) {
+				const double share = total ? 100.0 * sorted[i].first / total : 0;
+				file << std::setw(8) << sorted[i].first << "  " << std::fixed << std::setprecision(1) << std::setw(5) << share
+					<< "%  " << Describe(sorted[i].second) << "\n";
+			}
+		}
 
+		void WriteSummary(std::ofstream& file) {
+			const double seconds = SecondsSinceStart(frameStart[frameNumber.load() % kFrameRing].load());
+			const double averageFrameMs = framesSeen ? totalFrameMs / framesSeen : 0;
+			const double fps = totalFrameMs > 0 ? 1000.0 * framesSeen / totalFrameMs : 0;
+
+			file << "Frame profile: " << framesSeen << " frames over " << std::fixed << std::setprecision(1) << seconds
+				<< "s, average " << averageFrameMs << "ms (" << fps << " fps)\n";
+			file << "Dips (frame > " << kDipMinimumMs << "ms and > " << kDipFactor << "x the recent average, now " << averageMs
+				<< "ms): " << dipCount << " frames, " << dipSamples << " samples\n";
+			file << "Samples are ~1ms each, so a sample count is about the milliseconds spent there.\n";
+		}
+
+		void WriteRecentDips(std::ofstream& file) {
 			file << "\n=== Recent dips (seconds since start, frame ms, samples, top instructions) ===\n";
 			for (auto it = dips.rbegin(); it != dips.rend(); ++it) {
-				file << std::fixed << std::setprecision(2) << std::setw(9) << it->secondsIn << "s " << std::setw(8) << it->ms << "ms " << std::setw(5) << it->samples << "  ";
+				file << std::fixed << std::setprecision(2) << std::setw(9) << it->secondsIn << "s " << std::setw(8) << it->ms
+					<< "ms " << std::setw(5) << it->samples << "  ";
 				for (const auto& [count, address] : it->top)
 					file << count << "x " << Describe(address) << "   ";
 				file << "\n";
 			}
-
-			file << "\n=== All frames: top instructions ===\n";
-			WriteTop(file, allEips, totalSamples, 150);
 		}
 
-		/// <summary>
-		/// The sample itself is taken while the render thread is suspended, so that part must not allocate or take any lock.
-		/// Everything else happens after it resumes.
-		/// </summary>
+		void WriteReport() {
+			std::ofstream file(PathNextToGame(L"RSMods_profile_frames.txt"));
+
+			WriteSummary(file);
+			WriteTop(file, "Dips: top instructions", dipEips, dipSamples, 150);
+			WriteTop(file, "Dips: nearest game caller (first return address on the stack)", dipCallers, dipSamples, 100);
+			WriteTop(file, "Dips: on the stack anywhere (inclusive, return addresses)", dipInclusive, dipSamples, 150);
+			WriteRecentDips(file);
+			WriteTop(file, "All frames: top instructions", allEips, totalSamples, 150);
+		}
+
+		// Runs while the render thread is suspended: no allocation, no lock, no logging.
+		void TakeSample() {
+			CONTEXT context{};
+			context.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
+			if (pendingCount >= kMaxFrameSamples || !GetThreadContext(target, &context))
+				return;
+
+			RawSample& sample = pending[pendingCount++];
+			sample.eip = context.Eip;
+			if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(context.Esp), sample.stack, sizeof(sample.stack), nullptr))
+				memset(sample.stack, 0, sizeof(sample.stack));
+		}
+
+		void WaitOneMillisecond(HANDLE timer) {
+			if (!timer) {
+				Sleep(1);
+				return;
+			}
+
+			LARGE_INTEGER due{};
+			due.QuadPart = -10000;
+			SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE);
+			WaitForSingleObject(timer, INFINITE);
+		}
+
 		DWORD WINAPI SampleLoop(LPVOID) {
 			HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
 			ULONGLONG lastReport = GetTickCount64();
@@ -192,34 +269,17 @@ namespace FrameProfiler {
 					pendingFrame = frame;
 				}
 
-				if (SuspendThread(target) != (DWORD)-1) {
-					CONTEXT context{};
-					context.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
-					if (GetThreadContext(target, &context) && pendingCount < maxFrameSamples) {
-						RawSample& sample = pending[pendingCount++];
-						sample.frame = frame;
-						sample.eip = context.Eip;
-						sample.esp = context.Esp;
-						SIZE_T read = 0;
-						if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<LPCVOID>(context.Esp), sample.stack, sizeof(sample.stack), &read))
-							memset(sample.stack, 0, sizeof(sample.stack));
-					}
+				if (SuspendThread(target) != static_cast<DWORD>(-1)) {
+					TakeSample();
 					ResumeThread(target);
 				}
 
-				if (GetTickCount64() - lastReport >= reportIntervalMs) {
+				if (GetTickCount64() - lastReport >= kReportIntervalMs) {
 					WriteReport();
 					lastReport = GetTickCount64();
 				}
 
-				if (timer) {
-					LARGE_INTEGER due{};
-					due.QuadPart = -10000; // 1ms
-					SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE);
-					WaitForSingleObject(timer, INFINITE);
-				}
-				else
-					Sleep(1);
+				WaitOneMillisecond(timer);
 			}
 
 			if (timer)
@@ -228,7 +288,7 @@ namespace FrameProfiler {
 		}
 
 		bool Enabled() {
-			static const bool enabled = std::ifstream(PathNextToGame("RSMods_frame_profiling.txt")).good();
+			static const bool enabled = std::filesystem::exists(PathNextToGame(L"RSMods_frame_profiling.txt"));
 			return enabled;
 		}
 
@@ -239,35 +299,43 @@ namespace FrameProfiler {
 			gameEnd = gameBase + info.SizeOfImage;
 
 			QueryPerformanceFrequency(&frequency);
-			frameStart = std::make_unique<std::atomic<int64_t>[]>(frameRing);
 			LARGE_INTEGER now{};
 			QueryPerformanceCounter(&now);
 			startTime = now.QuadPart;
+			frameStart = std::make_unique<std::atomic<int64_t>[]>(kFrameRing);
 			frameStart[0].store(startTime);
-			pending.resize(maxFrameSamples);
+			pending.resize(kMaxFrameSamples);
 
-			target = OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, GetCurrentThreadId());
+			const DWORD access = THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION;
+			target = OpenThread(access, FALSE, GetCurrentThreadId());
 			if (!target)
 				return;
+
 			HANDLE sampler = CreateThread(nullptr, 0, SampleLoop, nullptr, 0, nullptr);
-			if (sampler) {
-				CloseHandle(sampler);
-				LOG_INFO("(PROFILER) Frame profiler running, writing RSMods_profile_frames.txt every 10 seconds" << std::endl);
-			}
+			if (!sampler)
+				return;
+
+			CloseHandle(sampler);
+			LOG_INFO("(PROFILER) Frame profiler running, writing RSMods_profile_frames.txt every 10 seconds" << std::endl);
 		}
 	}
 
 	void OnFrame() {
 		if (!Enabled())
 			return;
+
+		// The first call only starts the sampler; frame 0 began in Start.
 		if (!started.exchange(true)) {
 			Start();
 			return;
 		}
+
 		LARGE_INTEGER now{};
 		QueryPerformanceCounter(&now);
 		const uint32_t next = frameNumber.load() + 1;
-		frameStart[next % frameRing].store(now.QuadPart);
+		frameStart[next % kFrameRing].store(now.QuadPart);
 		frameNumber.store(next);
 	}
 }
+
+#endif

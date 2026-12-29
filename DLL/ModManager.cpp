@@ -1,60 +1,112 @@
 #include "stdafx.h"
+#include <algorithm>
 #include <array>
+#include "GameFolderPath.hpp"
 #include "ModManager.hpp"
-#include "Mods/Midi.hpp"
+#include "Mods/CalibrationMod.hpp"
 
 namespace Setting = Settings::Setting;
 
 namespace {
-	typedef IDirect3D9* (WINAPI* tDirect3DCreate9)(UINT SDKVersion);
+	using DeviceVTable = std::array<void*, 119>;
+
+	bool IsExecutable(const void* address) {
+		constexpr DWORD executable = PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+		MEMORY_BASIC_INFORMATION region{};
+		return address && VirtualQuery(address, &region, sizeof(region)) == sizeof(region)
+			&& region.State == MEM_COMMIT && (region.Protect & executable) && !(region.Protect & PAGE_GUARD);
+	}
 
 	/// <summary>
-	/// Read the IDirect3DDevice9 vTable out of a throwaway device.
-	/// Copies the function pointers to a std::array so dummy device can be released immediately without leaks.
+	/// Copies the vTable of the device the game created itself. Nothing is created, so d3d9's focus-window
+	/// handling for the game's window stays as it is without the mod.
+	/// </summary>
+	/// <returns>False when the build has no checked site, the site differs, or no valid device showed up in time.</returns>
+	bool ReadGameDeviceVTable(DeviceVTable& vTable) {
+		static constexpr unsigned char deviceSite[] = { 0x8D, 0xBB, 0x5C, 0x01, 0x00, 0x00, 0x57 };
+		const uintptr_t site = Offsets::ptr_rendererDeviceSite.GetValue();
+		if (!site) {
+			LOG_INFO("(D3D) This build has no checked renderer device site" << std::endl);
+			return false;
+		}
+		if (!MemUtil::MatchesBytes(site, deviceSite)) {
+			LOG_WARNING("(D3D) Renderer device site at 0x" << std::hex << site << std::dec << " does not match" << std::endl);
+			return false;
+		}
+
+		// The renderer may create its device after d3d9.dll is loaded, so wait for it.
+		const ULONGLONG start = GetTickCount64();
+		do {
+			uintptr_t renderer = 0, device = 0, table = 0;
+			if (MemUtil::TryRead(Offsets::ptr_renderer.GetValue(), renderer) && renderer
+				&& MemUtil::TryRead(renderer + Offsets::rendererDeviceOffset, device) && device
+				&& MemUtil::TryRead(device, table) && table
+				&& MemUtil::TryReadBytes(table, vTable.data(), sizeof(vTable))
+				&& std::all_of(vTable.begin(), vTable.end(), IsExecutable)) {
+				LOG_INFO("(D3D) Read the vTable from the game's device after " << GetTickCount64() - start << " ms" << std::endl);
+				return true;
+			}
+			Sleep(50);
+		} while (GetTickCount64() - start < 30000);
+
+		LOG_WARNING("(D3D) The game's device did not show up within 30 s" << std::endl);
+		vTable.fill(nullptr);
+		return false;
+	}
+
+	/// <summary>
+	/// Last resort: reads the vTable out of a throwaway device on a hidden window of our own, never the desktop.
+	/// On native d3d9 this can still change how the game's window reacts to losing focus.
 	/// </summary>
 	/// <param name="d3d9Module"> - Handle of the d3d9.dll the game loaded.</param>
-	/// <returns>std::array of device vTable function pointers, or empty array if failed.</returns>
-	std::array<void*, 119> GetD3D9DeviceVTable(HMODULE d3d9Module) {
-		std::array<void*, 119> vTable{};
+	/// <returns>False if no device could be created.</returns>
+	bool ReadDummyDeviceVTable(HMODULE d3d9Module, DeviceVTable& vTable) {
+		typedef IDirect3D9* (WINAPI* tDirect3DCreate9)(UINT SDKVersion);
 
 		// Resolve the entry point out of the module the game already loaded, rather than importing it.
-		// That keeps us from pulling d3d9.dll into the process earlier than the game would itself.
 		tDirect3DCreate9 direct3DCreate9 = (tDirect3DCreate9)GetProcAddress(d3d9Module, "Direct3DCreate9");
-
 		if (!direct3DCreate9) {
 			LOG_ERROR("d3d9.dll does not export Direct3DCreate9." << std::endl);
-			return vTable;
+			return false;
 		}
 
 		IDirect3D9* d3d9 = direct3DCreate9(D3D_SDK_VERSION);
-
 		if (!d3d9) {
 			LOG_ERROR("Direct3DCreate9 failed." << std::endl);
-			return vTable;
+			return false;
+		}
+
+		HWND window = CreateWindowExW(0, L"STATIC", L"", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, nullptr, nullptr);
+		if (!window) {
+			LOG_ERROR("Could not create a window for the D3D9 dummy device." << std::endl);
+			d3d9->Release();
+			return false;
 		}
 
 		D3DPRESENT_PARAMETERS presentParameters{};
 		presentParameters.Windowed = TRUE;
 		presentParameters.SwapEffect = D3DSWAPEFFECT_DISCARD;
-		presentParameters.hDeviceWindow = GetDesktopWindow();
+		presentParameters.hDeviceWindow = window;
 
 		IDirect3DDevice9* dummyDevice = NULL;
-		HRESULT result = d3d9->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, presentParameters.hDeviceWindow, D3DCREATE_HARDWARE_VERTEXPROCESSING, &presentParameters, &dummyDevice);
+		HRESULT result = d3d9->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window, D3DCREATE_HARDWARE_VERTEXPROCESSING, &presentParameters, &dummyDevice);
 
 		if (FAILED(result)) {
-			result = d3d9->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, presentParameters.hDeviceWindow, D3DCREATE_SOFTWARE_VERTEXPROCESSING, &presentParameters, &dummyDevice);
+			result = d3d9->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, window, D3DCREATE_SOFTWARE_VERTEXPROCESSING, &presentParameters, &dummyDevice);
 		}
 
 		// DXVK's NULLREF support is unreliable, so it is only worth trying once HAL has already failed.
 		if (FAILED(result)) {
 			LOG_WARNING("Could not create a HAL device (0x" << std::hex << result << std::dec << "). Retrying with NULLREF." << std::endl);
-			result = d3d9->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_NULLREF, presentParameters.hDeviceWindow, D3DCREATE_SOFTWARE_VERTEXPROCESSING, &presentParameters, &dummyDevice);
+			result = d3d9->CreateDevice(D3DADAPTER_DEFAULT, D3DDEVTYPE_NULLREF, window, D3DCREATE_SOFTWARE_VERTEXPROCESSING, &presentParameters, &dummyDevice);
 		}
 
+		bool found = false;
 		if (SUCCEEDED(result) && dummyDevice) {
 			void** rawVTable = *(void***)dummyDevice;
 			if (rawVTable) {
 				memcpy(vTable.data(), rawVTable, sizeof(vTable));
+				found = true;
 			}
 			dummyDevice->Release();
 		}
@@ -63,15 +115,49 @@ namespace {
 		}
 
 		d3d9->Release();
+		DestroyWindow(window);
+		return found;
+	}
 
+	/// <summary>
+	/// Finds the IDirect3DDevice9 vTable, preferring the game's own device.
+	/// </summary>
+	/// <returns>std::array of device vTable function pointers, or empty array if failed.</returns>
+	DeviceVTable GetD3D9DeviceVTable(HMODULE d3d9Module) {
+		DeviceVTable vTable{};
+		if (ReadGameDeviceVTable(vTable))
+			return vTable;
+
+		LOG_WARNING("(D3D) Falling back to a dummy device for the vTable" << std::endl);
+		if (!ReadDummyDeviceVTable(d3d9Module, vTable))
+			vTable.fill(nullptr);
 		return vTable;
+	}
+
+	template <typename Hook, typename T>
+	void InstallD3DHook(const char* name, void* target, Hook* hook, T& original) {
+		const auto result = MemUtil::InstallHook(reinterpret_cast<uintptr_t>(target), hook, 5, original);
+
+		switch (result) {
+		case MemUtil::PatchResult::Installed:
+			LOG_INFO("(D3D) " << name << " hook installed" << std::endl);
+			break;
+		case MemUtil::PatchResult::Original:
+			LOG_WARNING("(D3D) " << name << " hook not installed; original bytes confirmed" << std::endl);
+			break;
+		case MemUtil::PatchResult::RollbackIncomplete:
+			LOG_ERROR("(D3D) " << name << " hook outcome is indeterminate; original trampoline retained" << std::endl);
+			break;
+		}
 	}
 }
 
 namespace ModManager {
+	// An empty file loads as all defaults; a missing one makes ReadStringColors and GetCustomSongTitles return early
+	// with empty tables, so the file has to exist.
 	void InitializeConfiguration() {
-		if (!(std::ifstream("RSMods.ini"))) {
-			std::ofstream RSModsFileOutput("RSMods.ini");
+		if (!(std::ifstream(RSModsIniPath()))) {
+			std::ofstream RSModsFileOutput(RSModsIniPath());
 			RSModsFileOutput.close();
 		}
 	}
@@ -82,28 +168,24 @@ namespace ModManager {
 	/// so the audio patches have to be in before then to stop the crash on machines with many audio endpoints.
 	/// </summary>
 	void ApplyAlwaysOnBugPrevention() {
+		BugPrevention::PreventToneBankRace();
 		BugPrevention::PreventPnPCrash();
 		BugPrevention::PreventPortAudioInDeviceCrash();
 		BugPrevention::PreventExtraAudioDevicesCrash();
+		BugPrevention::HideAudioExclusivityWarnings();
 		BugPrevention::AllowComplexPasswords();
 		BugPrevention::BypassSaveFilePlatformIdCheck();
 		BugPrevention::PreventAdvancedDisplayCrash();
 		BugPrevention::PreventControllerAxisOverflow();
 		BugPrevention::PreventInvalidInputTreeRootCrash();
 		BugPrevention::FixCalibrationSampleCount();
-	}
-
-	/// <summary>
-	/// Applies bug prevention patches the user turns on in RSMods.ini. Needs the settings read first.
-	/// </summary>
-	void ApplySettingBasedBugPrevention() {
-		if (Settings::IsOn(Setting::FixBrokenTones)) {
-			BugPrevention::PreventStuckTone();
-		}
-
-		if (Settings::IsOn(Setting::FixOculusCrash)) {
-			BugPrevention::PreventOculusCrash();
-		}
+		BugPrevention::FixIndexKeyTableOverflow();
+		BugPrevention::FixLyricsGlyphCountOverflow();
+		BugPrevention::FixPhraseDifficultyCacheOverflow();
+		AnchorPassSpeedup::Install();
+		ChartPrepSpeedup::Install();
+		LyricsRenderSpeedup::Install();
+		SongSearchHooks::Install();
 	}
 
 	/// <summary>
@@ -124,21 +206,24 @@ namespace ModManager {
 			return;
 		}
 
-		// Hook D3D functions to use for our own D3D work. Reference D3DHooks
-		oSetVertexDeclaration = (tSetVertexDeclaration)MemUtil::TrampHook((byte*)vTable[D3DInfo::SetVertexDeclaration_Index], (byte*)D3DHooks::Hook_SetVertexDeclaration, 5); // https://docs.microsoft.com/en-us/windows/win32/api/d3d9helper/nf-d3d9helper-idirect3ddevice9-setvertexdeclaration
-		oSetVertexShaderConstantF = (tSetVertexShaderConstantF)MemUtil::TrampHook((byte*)vTable[D3DInfo::SetVertexShaderConstantF_Index], (byte*)D3DHooks::Hook_SetVertexShaderConstantF, 5); // https://docs.microsoft.com/en-us/windows/win32/api/d3d9helper/nf-d3d9helper-idirect3ddevice9-setvertexshaderconstantf
-		oReset = (tReset)MemUtil::TrampHook((byte*)vTable[D3DInfo::Reset_Index], (byte*)D3DHooks::Hook_Reset, 5); // https://docs.microsoft.com/en-us/windows/win32/api/d3d9helper/nf-d3d9helper-idirect3ddevice9-reset
-		oSetVertexShader = (tSetVertexShader)MemUtil::TrampHook((byte*)vTable[D3DInfo::SetVertexShader_Index], (byte*)D3DHooks::Hook_SetVertexShader, 5); // https://docs.microsoft.com/en-us/windows/win32/api/d3d9helper/nf-d3d9helper-idirect3ddevice9-setvertexshader
-		oSetPixelShader = (tSetPixelShader)MemUtil::TrampHook((byte*)vTable[D3DInfo::SetPixelShader_Index], (byte*)D3DHooks::Hook_SetPixelShader, 5); // https://docs.microsoft.com/en-us/windows/win32/api/d3d9helper/nf-d3d9helper-idirect3ddevice9-setpixelshader
-		oSetStreamSource = (tSetStreamSource)MemUtil::TrampHook((byte*)vTable[D3DInfo::SetStreamSource_Index], (byte*)D3DHooks::Hook_SetStreamSource, 5); // https://docs.microsoft.com/en-us/windows/win32/api/d3d9helper/nf-d3d9helper-idirect3ddevice9-setstreamsource
-		oEndScene = (tEndScene)MemUtil::TrampHook((byte*)vTable[D3DInfo::EndScene_Index], (byte*)D3DHooks::Hook_EndScene, 5); // https://docs.microsoft.com/en-us/windows/win32/api/d3d9helper/nf-d3d9helper-idirect3ddevice9-endscene
-		oDrawIndexedPrimitive = (tDrawIndexedPrimitive)MemUtil::TrampHook((byte*)vTable[D3DInfo::DrawIndexedPrimitive_Index], (byte*)D3DHooks::Hook_DIP, 5); // https://docs.microsoft.com/en-us/windows/win32/api/d3d9helper/nf-d3d9helper-idirect3ddevice9-drawindexedprimitive
-		oDrawPrimitive = (tDrawPrimitive)MemUtil::TrampHook((byte*)vTable[D3DInfo::DrawPrimitive_Index], (byte*)D3DHooks::Hook_DP, 5); // https://docs.microsoft.com/en-us/windows/win32/api/d3d9helper/nf-d3d9helper-idirect3ddevice9-drawprimitive
-		oStretchRect = (tStretchRect)MemUtil::TrampHook((byte*)vTable[D3DInfo::StretchRect_Index], (byte*)D3DHooks::Hook_StretchRect, 5); // Widens the game's 16:9 letterbox composite for the ultrawide mod.
-		oSetRenderTarget = (tSetRenderTarget)MemUtil::TrampHook((byte*)vTable[D3DInfo::SetRenderTarget_Index], (byte*)D3DHooks::Hook_SetRenderTarget, 5); // Tracks whether the scene target is bound for the ultrawide mod.
-		oSetTexture = (tSetTexture)MemUtil::TrampHook((byte*)vTable[D3DInfo::SetTexture_Index], (byte*)D3DHooks::Hook_SetTexture, 5); // Mirrors texture stages so the ultrawide draw path does not poll all 8 with GetTexture.
-		oDrawPrimitiveUP = (tDrawPrimitiveUP)MemUtil::TrampHook((byte*)vTable[D3DInfo::DrawPrimitiveUP_Index], (byte*)D3DHooks::Hook_DrawPrimitiveUP, 5); // Ultrawide correction covers every draw entry point.
-		oDrawIndexedPrimitiveUP = (tDrawIndexedPrimitiveUP)MemUtil::TrampHook((byte*)vTable[D3DInfo::DrawIndexedPrimitiveUP_Index], (byte*)D3DHooks::Hook_DrawIndexedPrimitiveUP, 5);
+		// Publish each original before its hook can run.
+		InstallD3DHook("SetVertexDeclaration", vTable[D3DInfo::SetVertexDeclaration_Index], &D3DHooks::Hook_SetVertexDeclaration, oSetVertexDeclaration);
+		InstallD3DHook("SetVertexShaderConstantF", vTable[D3DInfo::SetVertexShaderConstantF_Index], &D3DHooks::Hook_SetVertexShaderConstantF, oSetVertexShaderConstantF);
+		InstallD3DHook("Reset", vTable[D3DInfo::Reset_Index], &D3DHooks::Hook_Reset, oReset);
+		InstallD3DHook("SetVertexShader", vTable[D3DInfo::SetVertexShader_Index], &D3DHooks::Hook_SetVertexShader, oSetVertexShader);
+		InstallD3DHook("SetPixelShader", vTable[D3DInfo::SetPixelShader_Index], &D3DHooks::Hook_SetPixelShader, oSetPixelShader);
+		InstallD3DHook("SetStreamSource", vTable[D3DInfo::SetStreamSource_Index], &D3DHooks::Hook_SetStreamSource, oSetStreamSource);
+		InstallD3DHook("EndScene", vTable[D3DInfo::EndScene_Index], &D3DHooks::Hook_EndScene, oEndScene);
+		InstallD3DHook("DrawIndexedPrimitive", vTable[D3DInfo::DrawIndexedPrimitive_Index], &D3DHooks::Hook_DIP, oDrawIndexedPrimitive);
+		InstallD3DHook("DrawPrimitive", vTable[D3DInfo::DrawPrimitive_Index], &D3DHooks::Hook_DP, oDrawPrimitive);
+		InstallD3DHook("StretchRect", vTable[D3DInfo::StretchRect_Index], &D3DHooks::Hook_StretchRect, oStretchRect);
+		InstallD3DHook("SetScissorRect", vTable[D3DInfo::SetScissorRect_Index], &D3DHooks::Hook_SetScissorRect, oSetScissorRect);
+		InstallD3DHook("SetRenderTarget", vTable[D3DInfo::SetRenderTarget_Index], &D3DHooks::Hook_SetRenderTarget, oSetRenderTarget);
+		InstallD3DHook("SetTexture", vTable[D3DInfo::SetTexture_Index], &D3DHooks::Hook_SetTexture, oSetTexture);
+		InstallD3DHook("DrawPrimitiveUP", vTable[D3DInfo::DrawPrimitiveUP_Index], &D3DHooks::Hook_DrawPrimitiveUP, oDrawPrimitiveUP);
+		InstallD3DHook("DrawIndexedPrimitiveUP", vTable[D3DInfo::DrawIndexedPrimitiveUP_Index], &D3DHooks::Hook_DrawIndexedPrimitiveUP, oDrawIndexedPrimitiveUP);
+
+		D3DHooks::InitializeCrcProvider();
 	}
 
 	/// <summary>
@@ -146,7 +231,7 @@ namespace ModManager {
 	/// </summary>
 	void UpdateSettings() {
 		Settings::UpdateSettings();
-		ApplySettingBasedBugPrevention();
+		BugPrevention::PreventStuckTone();
 		Sleep(500);
 		CustomSongTitles::LoadSettings();
 		Sleep(500);
@@ -163,27 +248,27 @@ namespace ModManager {
 		BugPrevention::FixModifyingFunctions();
 		ApplyAlwaysOnBugPrevention();
 		QualityOfLife::LowerNoteDetectionFloor(); // Before note detection starts
+		CalibrationMod::InstallSustainHold();
 		QualityOfLife::RetryFastLoadUponSoftLock(); // Before the first menu loads
-		QualityOfLife::SupportMonoToStereoChannel(); // Before the guitar input starts
-		ExtraSongLists::Install(); // Before Non-Stop Play builds its menu or song pool
+		// Before the guitar input starts
+		QualityOfLife::SupportMonoToStereoChannel();
+		// Before Non-Stop Play builds its menu or song pool
+		ExtraSongLists::Install();
 		Settings::Initialize();
 		UpdateSettings();
 		ERMode::Initialize();
 		GUI();
-		Midi::InitMidi();
 		SongTuning::InstallTunerHook();
 		Enumeration::HookEnumerationService();
 
-		// Before the game's first DLC scan. Read once, like the other hooks that must be in place at startup.
-		if (Settings::IsOn(Setting::FastEnumeration)) {
-			JsonNumberHash::Install(); // The manifest database built after the scan parses faster with it
+		if (UltrafastLoad::Enabled()) {
+			JsonNumberHash::Install();
 			EnumerationDrain::Install();
 			if (EnumerationDrain::IsInstalled())
 				AssetLoadDrain::Install();
 		}
-		else {
-			LOG_INFO("(ENUMERATION) Fast enumeration is off" << std::endl);
-		}
+		else if (GameVersion::Current() != Framework::GameVersion::Build::Unknown)
+			LOG_INFO("(STARTUP) Ultrafast Load is off in RSMods.ini; the game scans its songs its own way" << std::endl);
 
 		CrowdControl::StartServer();
 	}
@@ -195,7 +280,7 @@ namespace ModManager {
 	{
 		AudioDevices::SetupMicrophones();
 		QualityOfLife::StopTwoRSInstances(); // Looks for the second instance's error dialog once, so it keeps its old timing
-		ProfileSaveStreaming::Initialize();
+    ProfileSaveStreaming::Initialize();
 
 		#ifdef _WWISE_LOGS
 				Wwise::Logging::Init();
@@ -208,19 +293,14 @@ namespace ModManager {
 	/// </summary>
 	void HandlePostGameLoadedMods()
 	{
+		CrowdControl::StartConnectedServicesIfReady();
 		GameState::currentMenu = GameState::GetCurrentMenu(); // This loads without checking if memory is safe... This can cause crashes if used when GameLoaded is false.
 		GameState::LessonMode = GameState::Menus::IsInLessonModes();
 
-		if (GameState::IsInSong())
+		GameState::UpdateSplitSong();
+		if (GameState::Menus::IsInSongModes())
 			return;
 
-		// Returning to a menu ends the song: drop the A/B loop markers so the next song starts fresh.
-		if (Settings::IsOn(Setting::AllowLooping)) {
-			Keybindings::loopStart = NULL;
-			Keybindings::loopEnd = NULL;
-		}
-
-		D3DHooks::UpdateHeadstockCacheForMenu();
 		GameState::previousMenu = GameState::currentMenu;
 	}
 
@@ -229,6 +309,7 @@ namespace ModManager {
 	/// </summary>
 	void UpdateGameLoadingState() {
 		GameState::currentMenu = GameState::GetCurrentMenu(true); 	// This is the safe version of checking the current menu. It is only used while the game boots, else the game may crash.
+		BootIntro::NoteMenu(GameState::currentMenu);
 
 		CheckIfGameHasLoaded();
 	}
@@ -242,6 +323,7 @@ namespace ModManager {
 			GameState::currentMenu == "PlayedRS1Select" ||
 			GameState::currentMenu == "SimpleDialog")) {
 			GameState::GameLoaded = true;
+			LOG_INFO("Game loaded: menu detected as '" << GameState::currentMenu << "'" << std::endl);
 		}
 	}
 }

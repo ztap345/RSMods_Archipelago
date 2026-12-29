@@ -1,5 +1,27 @@
 #include "../stdafx.h"
+#include "../SitePatchGroup.hpp"
+#include "../VersioningStruct.h"
 #include "TrueTuning.hpp"
+
+namespace {
+	using namespace Framework::InstructionPatch;
+	using namespace SitePatch;
+
+	PatchedSiteGroup tuningPatch("TRUE TUNING");
+
+	SiteDescriptor<2> TuningGateSite() {
+		return MakeSite("tuning gate", Offsets::ptr_disableTrueTuningGate.GetValue(), VersionedPattern<2>{
+			ExactPattern(MakeBytes(0x74, 0x31)), ExactPattern(MakeBytes(0x74, 0x31))
+		}, MakeBytes(0xEB, 0x31));
+	}
+
+	SiteDescriptor<6> TuningInstructionSite(const std::array<std::uint8_t, 6>& replacement) {
+		return MakeSite("tuning instruction", Offsets::ptr_disableTrueTuning.GetValue(), VersionedPattern<6>{
+			ExactPattern(MakeBytes(0xD9, 0x05, 0x68, 0x44, 0x22, 0x01)),
+			ExpandLnpPattern<6>("D9 05 @E25D00")
+		}, replacement);
+	}
+}
 
 const float ForcedTrueTuning = 440.0f;
 
@@ -52,10 +74,14 @@ void __declspec(naked) disableTrueTuning()
 /// </summary>
 void TrueTuning::DisableTrueTuning()
 {
-	MemUtil::PatchAdr(Offsets::ptr_disableTrueTuningGate, "\xEB", 1); // Force a jump into our code, JMP.
-	MemUtil::PlaceHook(Offsets::ptr_disableTrueTuning, disableTrueTuning, 6);
+	const auto address = Offsets::ptr_disableTrueTuning.GetValue();
+	std::array<std::uint8_t, 6> hookBytes{};
+	if (!BuildRelativeJump(address, reinterpret_cast<std::uintptr_t>(&disableTrueTuning), hookBytes)) {
+		LogUnavailable("TRUE TUNING", "Disable", "tuning instruction");
+		return;
+	}
 
-	LOG_INFO("Disabled true tuning" << std::endl);
+	tuningPatch.Install("Disable", ReadSite, TuningInstructionSite(hookBytes), TuningGateSite());
 }
 
 /// <summary>
@@ -63,8 +89,5 @@ void TrueTuning::DisableTrueTuning()
 /// </summary>
 void TrueTuning::EnableTrueTuning()
 {
-	MemUtil::PatchAdr(Offsets::ptr_disableTrueTuningGate, "\x74", 1); // Change the jump back to a conditional jump, JE.
-	MemUtil::PatchAdr(Offsets::ptr_disableTrueTuning, "\xD9\x05\x68\x44\x22\x01", 6);
-
-	LOG_INFO("Enabled true tuning" << std::endl);
+	tuningPatch.Restore("Enable");
 }

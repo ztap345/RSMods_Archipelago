@@ -1,0 +1,420 @@
+<Window
+    x:Class="RSMods.Views.MainWindow"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="clr-namespace:RSMods.ViewModels"
+    xmlns:views="clr-namespace:RSMods.Views"
+    xmlns:v2="clr-namespace:RSMods.Views.V2"
+    xmlns:conv="clr-namespace:RSMods.Converters"
+    x:DataType="vm:MainWindowViewModel"
+    Title="{Binding VersionText}"
+    Classes.motion="{Binding !Appearance.ReduceMotion}"
+    Width="1360"
+    Height="860"
+    FontFamily="{StaticResource OutfitFont}"
+    WindowStartupLocation="CenterScreen">
+
+    <Window.DataTemplates>
+        <DataTemplate DataType="vm:StatusViewModel">
+            <views:StatusView />
+        </DataTemplate>
+        <DataTemplate DataType="vm:HomePageViewModel">
+            <v2:HomePageView />
+        </DataTemplate>
+        <DataTemplate DataType="vm:LibraryPageViewModel">
+            <v2:LibraryPageView />
+        </DataTemplate>
+        <DataTemplate DataType="vm:HotkeysPageViewModel">
+            <v2:HotkeysPageView />
+        </DataTemplate>
+        <DataTemplate DataType="vm:AudioPageViewModel">
+            <v2:AudioPageView />
+        </DataTemplate>
+        <DataTemplate DataType="vm:MidiPageViewModel">
+            <v2:MidiPageView />
+        </DataTemplate>
+        <DataTemplate DataType="vm:ModSettingsViewModel">
+            <views:ModSettingsView />
+        </DataTemplate>
+        <DataTemplate DataType="vm:ColorsViewModel">
+            <views:ColorsView />
+        </DataTemplate>
+        <DataTemplate DataType="vm:RocksmithSettingsViewModel">
+            <views:RocksmithSettingsView />
+        </DataTemplate>
+        <DataTemplate DataType="vm:AsioSettingsViewModel">
+            <views:AsioSettingsView />
+        </DataTemplate>
+        <DataTemplate DataType="vm:ThemesViewModel">
+            <views:ThemesView />
+        </DataTemplate>
+        <DataTemplate DataType="vm:ProfilesViewModel">
+            <views:ProfilesView />
+        </DataTemplate>
+        <DataTemplate DataType="vm:SoundPacksViewModel">
+            <views:SoundPacksView />
+        </DataTemplate>
+        <DataTemplate DataType="vm:SetAndForgetViewModel">
+            <views:SetAndForgetView />
+        </DataTemplate>
+        <DataTemplate DataType="vm:TwitchViewModel">
+            <views:TwitchView />
+        </DataTemplate>
+    </Window.DataTemplates>
+
+    <!-- v2 shell: the brand and one navigation list on the left, the page on the right. -->
+    <Grid>
+    <!-- The panels' backgrounds sit in their own layer so the glyph rain can draw above them and under everything else.
+         The rain stays out of the sidebar, where it would run under the small navigation text. -->
+    <Grid ColumnDefinitions="236,*" IsHitTestVisible="False">
+        <Border Background="{DynamicResource ShellNavBrush}" />
+        <Border Grid.Column="1" Background="{DynamicResource AppBackgroundBrush}" />
+        <Border Grid.Column="1" Classes="accentglow" />
+        <views:GlyphRainBackground Grid.Column="1" VerticalAlignment="Bottom" IsEnabled="{Binding !Appearance.ReduceMotion}" Enabled="{Binding Appearance.AnimatedBackground}" Upright="{Binding Appearance.UprightBackgroundGlyphs}" />
+    </Grid>
+    <Grid ColumnDefinitions="236,*" IsEnabled="{Binding !SetupApp.IsRunning}">
+        <Border BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,0,1,0">
+            <Grid RowDefinitions="Auto,*,Auto">
+                <!-- The brand: logo, name and slogan, with the community links under them. -->
+                <Border Classes="brand">
+                    <StackPanel Spacing="10">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <!-- Set a little crooked on purpose, like a sticker slapped on. Five quick clicks swap in Koko's pick. -->
+                            <Panel Width="44" Height="44" Background="Transparent" RenderTransform="rotate(-8deg)" PointerPressed="OnLogoPressed">
+                                <Image Source="{StaticResource BrandLogo}" IsVisible="{Binding !Appearance.KokoIcon}" />
+                                <Image Source="avares://RSMods/Assets/koko-pick.png" IsVisible="{Binding Appearance.KokoIcon}" />
+                            </Panel>
+                            <TextBlock VerticalAlignment="Center" FontSize="26" FontWeight="Bold" LetterSpacing="-0.6">
+                                <Run Text="RS" /><Run FontWeight="Medium" Text="Mods" />
+                            </TextBlock>
+                        </StackPanel>
+                        <TextBlock Classes="muted" FontSize="15" Text="The Rocksmith mods nobody asked for." />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button Classes="community discord" Command="{Binding OpenLinkCommand}" CommandParameter="https://rocksmith.rocks/discord"
+                                    AutomationProperties.Name="Open the Rocksmith Discord RSMods channel" ToolTip.Tip="Rocksmith Discord, #rsmods">
+                                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <!-- The two logos are sized to carry the same weight, and each is nudged to centre on the label's capitals. -->
+                                    <Path Classes="pageicon" Width="18" Height="18" Margin="0,2,0,0" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
+                                          Data="M19.7 5.2a18 18 0 0 0-4.5-1.4l-.6 1.2a17 17 0 0 0-5.2 0l-.6-1.2a18 18 0 0 0-4.5 1.4C1.5 9.3.8 13.3 1.2 17.2a18 18 0 0 0 5.6 2.9l1.2-2a10 10 0 0 1-1.8-.9l.5-.4a13 13 0 0 0 10.6 0l.5.4a10 10 0 0 1-1.8.9l1.2 2a18 18 0 0 0 5.6-2.9c.4-4.5-.8-8.4-3.1-12ZM8.5 14.6c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm7 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z" />
+                                    <TextBlock VerticalAlignment="Center" Text="Discord" />
+                                </StackPanel>
+                            </Button>
+                            <Button Grid.Column="1" Classes="community github" Command="{Binding OpenLinkCommand}" CommandParameter="https://github.com/Lovrom8/RSMods"
+                                    AutomationProperties.Name="Open RSMods on GitHub" ToolTip.Tip="RSMods on GitHub">
+                                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Path Classes="pageicon" Width="15" Height="15" Margin="0,0,0,3" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
+                                          Data="M12 .8a11.2 11.2 0 0 0-3.5 21.8c.6.1.8-.2.8-.5v-2.1c-3.3.7-4-1.4-4-1.4-.5-1.3-1.3-1.6-1.3-1.6-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.4-1.3-5.4-5.6 0-1.2.4-2.2 1.2-3-.1-.3-.5-1.5.1-3 0 0 1-.3 3.1 1.2a10.6 10.6 0 0 1 5.6 0C16.8 5 17.8 5.3 17.8 5.3c.6 1.5.2 2.7.1 3 .8.8 1.2 1.8 1.2 3 0 4.3-2.8 5.3-5.4 5.6.4.4.8 1.1.8 2.2v3c0 .3.2.6.8.5A11.2 11.2 0 0 0 12 .8Z" />
+                                    <TextBlock VerticalAlignment="Center" Text="GitHub" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                        <!-- Shown only while a tracked item has a newer release; the whole plaque opens its list. -->
+                        <Button Classes="updateplaque" Command="{Binding ShowUpdatesCommand}"
+                                IsVisible="{Binding Updates.HasUpdates}"
+                                AutomationProperties.Name="{Binding Updates.PlaqueAccessibleName}">
+                            <StackPanel Spacing="2">
+                                <TextBlock FontWeight="SemiBold" Text="Update available" />
+                                <ItemsControl ItemsSource="{Binding Updates.PlaqueLines}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock FontSize="13" Opacity="0.85" Text="{Binding}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Border>
+
+                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="10,6,10,10" Spacing="2">
+                        <Button Classes="nav" Command="{Binding ShowHomeCommand}" AutomationProperties.Name="Home"
+                                Classes.active="{Binding ActiveSection, Converter={x:Static conv:StringEqualsConverter.Instance}, ConverterParameter=Home}">
+                            <Grid Classes="navrow" ColumnDefinitions="Auto,Auto,*">
+                                <Border Classes="navmark" />
+                                <Path Classes="navicon" Data="{StaticResource NavIconHome}" />
+                                <TextBlock Grid.Column="2" Text="Home" />
+                            </Grid>
+                        </Button>
+                        <Button Classes="nav" Command="{Binding ShowModsCommand}" AutomationProperties.Name="Mods"
+                                Classes.active="{Binding ActiveSection, Converter={x:Static conv:StringEqualsConverter.Instance}, ConverterParameter=Mods}">
+                            <Grid Classes="navrow" ColumnDefinitions="Auto,Auto,*">
+                                <Border Classes="navmark" />
+                                <Path Classes="navicon" Data="{StaticResource NavIconMods}" />
+                                <TextBlock Grid.Column="2" Text="Mods" />
+                            </Grid>
+                        </Button>
+                        <Button Classes="nav" Command="{Binding ShowColorsCommand}" AutomationProperties.Name="Appearance"
+                                Classes.active="{Binding ActiveSection, Converter={x:Static conv:StringEqualsConverter.Instance}, ConverterParameter=Colors}">
+                            <Grid Classes="navrow" ColumnDefinitions="Auto,Auto,*">
+                                <Border Classes="navmark" />
+                                <Path Classes="navicon" Data="{StaticResource NavIconAppearance}" />
+                                <TextBlock Grid.Column="2" Text="Appearance" />
+                            </Grid>
+                        </Button>
+                        <Button Classes="nav" Command="{Binding ShowAudioCommand}" AutomationProperties.Name="Audio"
+                                Classes.active="{Binding ActiveSection, Converter={x:Static conv:StringEqualsConverter.Instance}, ConverterParameter=Audio}">
+                            <Grid Classes="navrow" ColumnDefinitions="Auto,Auto,*">
+                                <Border Classes="navmark" />
+                                <Path Classes="navicon" Data="{StaticResource NavIconAudio}" />
+                                <TextBlock Grid.Column="2" Text="Audio" />
+                            </Grid>
+                        </Button>
+                        <Button Classes="nav" Command="{Binding ShowMidiCommand}" AutomationProperties.Name="MIDI"
+                                Classes.active="{Binding ActiveSection, Converter={x:Static conv:StringEqualsConverter.Instance}, ConverterParameter=Midi}">
+                            <Grid Classes="navrow" ColumnDefinitions="Auto,Auto,*">
+                                <Border Classes="navmark" />
+                                <Path Classes="navicon" Data="{StaticResource NavIconMidi}" />
+                                <TextBlock Grid.Column="2" Text="MIDI" />
+                            </Grid>
+                        </Button>
+                        <Button Classes="nav" Command="{Binding ShowLibraryCommand}" AutomationProperties.Name="Library &amp; Profile"
+                                Classes.active="{Binding ActiveSection, Converter={x:Static conv:StringEqualsConverter.Instance}, ConverterParameter=Library}">
+                            <Grid Classes="navrow" ColumnDefinitions="Auto,Auto,*">
+                                <Border Classes="navmark" />
+                                <Path Classes="navicon" Data="{StaticResource NavIconLibrary}" />
+                                <TextBlock Grid.Column="2" Text="Library &amp; Profile" />
+                            </Grid>
+                        </Button>
+                        <Button Classes="nav sub" Command="{Binding ShowProfilesCommand}" AutomationProperties.Name="Profile editor"
+                                ToolTip.Tip="{Binding ProfilesLockedReason}" ToolTip.ShowOnDisabled="True"
+                                Classes.active="{Binding ActiveSection, Converter={x:Static conv:StringEqualsConverter.Instance}, ConverterParameter=Profiles}">
+                            <Grid Classes="navrow" ColumnDefinitions="Auto,Auto,*">
+                                <Border Classes="navmark" />
+                                <Path Classes="navicon" Data="{StaticResource NavIconProfile}" />
+                                <TextBlock Grid.Column="2" Text="Profile editor" />
+                            </Grid>
+                        </Button>
+                        <Button Classes="nav" Command="{Binding ShowHotkeysCommand}" AutomationProperties.Name="Hotkeys"
+                                Classes.active="{Binding ActiveSection, Converter={x:Static conv:StringEqualsConverter.Instance}, ConverterParameter=Hotkeys}">
+                            <Grid Classes="navrow" ColumnDefinitions="Auto,Auto,*">
+                                <Border Classes="navmark" />
+                                <Path Classes="navicon" Data="{StaticResource NavIconHotkeys}" />
+                                <TextBlock Grid.Column="2" Text="Hotkeys" />
+                            </Grid>
+                        </Button>
+                        <Button Classes="nav" Command="{Binding ShowGuitarSpeakCommand}" AutomationProperties.Name="Guitar Speak"
+                                Classes.active="{Binding ActiveSection, Converter={x:Static conv:StringEqualsConverter.Instance}, ConverterParameter=GuitarSpeak}">
+                            <Grid Classes="navrow" ColumnDefinitions="Auto,Auto,*">
+                                <Border Classes="navmark" />
+                                <Path Classes="navicon" Data="{StaticResource NavIconGuitarSpeak}" />
+                                <TextBlock Grid.Column="2" Text="Guitar Speak" />
+                            </Grid>
+                        </Button>
+                        <Button Classes="nav" Command="{Binding ShowSetAndForgetCommand}" AutomationProperties.Name="Game assets mods"
+                                Classes.active="{Binding ActiveSection, Converter={x:Static conv:StringEqualsConverter.Instance}, ConverterParameter=SetAndForget}">
+                            <Grid Classes="navrow" ColumnDefinitions="Auto,Auto,*">
+                                <Border Classes="navmark" />
+                                <Path Classes="navicon" Data="{StaticResource NavIconGameAssets}" />
+                                <StackPanel Grid.Column="2" Spacing="1">
+                                    <TextBlock Text="Game assets mods" />
+                                    <TextBlock Classes="navsub" Text="formerly Set &amp; Forget" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+                        <Button Classes="nav sub" Command="{Binding ShowSoundPacksCommand}" AutomationProperties.Name="Sound packs"
+                                Classes.active="{Binding ActiveSection, Converter={x:Static conv:StringEqualsConverter.Instance}, ConverterParameter=SoundPacks}">
+                            <Grid Classes="navrow" ColumnDefinitions="Auto,Auto,*">
+                                <Border Classes="navmark" />
+                                <Path Classes="navicon" Data="{StaticResource NavIconSoundPacks}" />
+                                <TextBlock Grid.Column="2" Text="Sound packs" />
+                            </Grid>
+                        </Button>
+                        <Button Classes="nav" Command="{Binding ShowTwitchCommand}" AutomationProperties.Name="Twitch"
+                                Classes.active="{Binding ActiveSection, Converter={x:Static conv:StringEqualsConverter.Instance}, ConverterParameter=Twitch}">
+                            <Grid Classes="navrow" ColumnDefinitions="Auto,Auto,*">
+                                <Border Classes="navmark" />
+                                <Path Classes="navicon" Data="{StaticResource NavIconTwitch}" />
+                                <TextBlock Grid.Column="2" Text="Twitch" />
+                            </Grid>
+                        </Button>
+
+                        <TextBlock Classes="eyebrow" Margin="12,14,0,4" Text="SHARED CONFIGURATION" />
+                        <Button Classes="nav" Command="{Binding ShowRocksmithCommand}" AutomationProperties.Name="Rocksmith.ini"
+                                Classes.active="{Binding ActiveSection, Converter={x:Static conv:StringEqualsConverter.Instance}, ConverterParameter=Rocksmith}">
+                            <Grid Classes="navrow" ColumnDefinitions="Auto,Auto,*">
+                                <Border Classes="navmark" />
+                                <Path Classes="navicon" Data="{StaticResource NavIconIniFile}" />
+                                <TextBlock Grid.Column="2" Text="Rocksmith.ini" />
+                            </Grid>
+                        </Button>
+                        <Button Classes="nav" Command="{Binding ShowAsioCommand}" AutomationProperties.Name="RS_ASIO.ini"
+                                Classes.active="{Binding ActiveSection, Converter={x:Static conv:StringEqualsConverter.Instance}, ConverterParameter=Asio}">
+                            <Grid Classes="navrow" ColumnDefinitions="Auto,Auto,*">
+                                <Border Classes="navmark" />
+                                <Path Classes="navicon" Data="{StaticResource NavIconIniFile}" />
+                                <TextBlock Grid.Column="2" Text="RS_ASIO.ini" />
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <Border Grid.Row="2" Margin="10,0,10,10" Padding="0,8,0,0" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0">
+                    <Button Classes="nav" Command="{Binding ShowThemesCommand}" AutomationProperties.Name="RSMods settings"
+                            Classes.active="{Binding ActiveSection, Converter={x:Static conv:StringEqualsConverter.Instance}, ConverterParameter=Themes}">
+                        <Grid Classes="navrow" ColumnDefinitions="Auto,Auto,*">
+                            <Border Classes="navmark" />
+                            <Path Classes="navicon" Data="{StaticResource NavIconSettings}" />
+                            <StackPanel Grid.Column="2" Spacing="1">
+                                <TextBlock Text="RSMods settings" />
+                                <TextBlock Classes="navsub" Text="Theme and accent" />
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+                </Border>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Column="1" RowDefinitions="Auto,*">
+            <!-- The top bar: global mod control, search, report actions, and the theme switch. -->
+            <Border Classes="topbar" ZIndex="1">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="8">
+                    <!-- The switch sits right beside the search, both against the action buttons. -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                        <ToggleButton
+                            Classes="modsmaster"
+                            AutomationProperties.Name="Disable all Mods"
+                            IsEnabled="{Binding CanSwitchModLoader}"
+                            IsChecked="{Binding ModsDisabled, Mode=TwoWay}"
+                            ToolTip.Tip="{Binding ModLoaderToolTip}"
+                            ToolTip.ShowOnDisabled="True">
+                            <Grid ColumnDefinitions="Auto,52" ColumnSpacing="10">
+                                <TextBlock FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Text="Disable all Mods" />
+                                <Grid Grid.Column="1" Width="52" Height="28">
+                                    <Border Classes="track" />
+                                    <Ellipse Classes="knob" />
+                                </Grid>
+                            </Grid>
+                        </ToggleButton>
+
+                        <TextBox
+                            x:Name="SearchBox"
+                            Classes="globalsearch"
+                            Width="420"
+                            MinWidth="200"
+                            MaxWidth="420"
+                            Watermark="Search mods and settings (Ctrl+F)"
+                            AutomationProperties.Name="Find a mod or setting"
+                            IsEnabled="{Binding SectionsEnabled}"
+                            Text="{Binding SearchText}">
+                            <TextBox.InnerLeftContent>
+                                <Path Classes="pageicon" Width="16" Height="16" Margin="10,0,0,0" Stretch="Uniform" Stroke="{DynamicResource MutedTextBrush}"
+                                      StrokeThickness="1.8" StrokeLineCap="Round"
+                                      Data="M4 10.5a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0 -13 0 M15.5 15.5l5 5" />
+                            </TextBox.InnerLeftContent>
+                        </TextBox>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Button
+                            Classes="reportissue"
+                            Command="{Binding ReportIssueCommand}"
+                            AutomationProperties.Name="Report an issue"
+                            ToolTip.Tip="Open a GitHub issue filled in with your setup">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Path Classes="pageicon" Width="16" Height="16" Stretch="Uniform"
+                                      StrokeThickness="1.8" StrokeLineCap="Round"
+                                      Data="M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0 -18 M12 7.5v6 M12 16.5v0.01" />
+                                <TextBlock VerticalAlignment="Center" Text="Report an issue" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button
+                            Classes="reportissue"
+                            Command="{Binding CollectLogsCommand}"
+                            AutomationProperties.Name="Collect logs"
+                            ToolTip.Tip="Create a log archive for a bug report. Nothing is uploaded. Crash dumps are memory snapshots and are not redacted.">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Path Classes="pageicon" Width="16" Height="16" Stretch="Uniform"
+                                      StrokeThickness="1.8" StrokeLineCap="Round"
+                                      Data="M12 3v11 M8 10l4 4 4-4 M4 17v3h16v-3" />
+                                <TextBlock VerticalAlignment="Center" Text="Collect logs" />
+                            </StackPanel>
+                        </Button>
+
+                        <!-- Dark on the left, light on the right; the knob sits under the theme in use. -->
+                        <Button
+                            Classes="themetoggle"
+                            Classes.light="{Binding IsLightTheme}"
+                            Command="{Binding ToggleThemeCommand}"
+                            IsEnabled="{Binding SectionsEnabled}"
+                            AutomationProperties.Name="Light theme"
+                            ToolTip.Tip="Switch between the dark and light theme">
+                            <Grid Width="52" Height="28">
+                                <Border Classes="track" />
+                                <Path Classes="sun" Data="M8 12a4 4 0 1 0 8 0a4 4 0 0 0 -8 0 M12 2v2 M12 20v2 M4.9 4.9l1.4 1.4 M17.7 17.7l1.4 1.4 M2 12h2 M20 12h2 M4.9 19.1l1.4-1.4 M17.7 6.3l1.4-1.4" />
+                                <Path Classes="moon" Data="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+                                <Ellipse Classes="knob" />
+                            </Grid>
+                        </Button>
+                    </StackPanel>
+
+                    <Grid Grid.Row="1" Grid.ColumnSpan="3" ColumnDefinitions="*,Auto" ColumnSpacing="10"
+                          IsVisible="{Binding CanShowModsDisabledNote}">
+                        <TextBlock Classes="modsdisablednote" VerticalAlignment="Center"
+                                   Text="All mods are off from the next game launch. Presets are unchanged." />
+                        <Button Grid.Column="1" Classes="modsreenable" Command="{Binding TurnModsOnCommand}"
+                                AutomationProperties.Name="Turn mods on" Content="Turn mods on" />
+                    </Grid>
+                </Grid>
+            </Border>
+
+            <Border Grid.Row="1">
+                <Grid>
+                    <ContentControl x:Name="OtherPages" Classes="pagehost" />
+                    <ContentControl x:Name="ModsHost" IsVisible="False" Classes.pagehost="{Binding IsVisible, RelativeSource={RelativeSource Self}}" />
+                    <Button
+                        x:Name="BackToTopButton"
+                        Classes="backtotop"
+                        ZIndex="2"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Bottom"
+                        Margin="0,0,24,24"
+                        IsVisible="False"
+                        AutomationProperties.Name="Back to top"
+                        Content="Back to top"
+                        Click="OnBackToTop" />
+                </Grid>
+            </Border>
+
+            <!-- The search results, under the search box. -->
+            <Border
+                x:Name="SearchResultsPanel"
+                Grid.RowSpan="2"
+                Classes="searchresults"
+                IsVisible="{Binding IsSearchOpen}">
+                <StackPanel>
+                    <TextBlock Classes="muted" Margin="12,10" IsVisible="{Binding ShowNoSearchResults}" Text="No mods, settings or pages match this search." />
+                    <ScrollViewer MaxHeight="460" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding SearchResults}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:SearchResultViewModel">
+                                    <Button Classes="searchresult" Classes.picked="{Binding IsPicked}" Command="{Binding Choose}">
+                                        <Grid ColumnDefinitions="64,*" ColumnSpacing="8">
+                                            <TextBlock Classes="searchkind" Text="{Binding Kind}" />
+                                            <StackPanel Grid.Column="1" Spacing="1">
+                                                <TextBlock FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="{Binding Title}" />
+                                                <TextBlock Classes="muted" FontSize="13" TextTrimming="CharacterEllipsis" MaxLines="1" Text="{Binding Hint}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+
+    <!-- A mod's setup program writes RSMods.ini while it's open, so nothing here may change settings until it exits. -->
+    <Border Background="#99000000" IsVisible="{Binding SetupApp.IsRunning}">
+        <Border Classes="card" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460" Padding="28,24">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="h2" TextWrapping="Wrap" Text="{Binding SetupApp.RunningName, StringFormat='{}{0} is open'}" />
+                <TextBlock TextWrapping="Wrap" Text="RSMods loads the settings it saves when you close it." />
+            </StackPanel>
+        </Border>
+    </Border>
+    </Grid>
+</Window>

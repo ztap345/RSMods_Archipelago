@@ -14,6 +14,8 @@
 #include "../Log.hpp"
 #include "CommandCollisionDiagnostics.hpp"
 #include "ModContext.hpp"
+#include "SearchTypingGate.hpp"
+#include "StallMonitor.hpp"
 
 namespace Framework {
 	struct CommandRouter::Impl {
@@ -135,6 +137,7 @@ namespace Framework {
 
 		void InvokeBinding(const Binding& binding, ModContext& context, const KeyEvent& event) {
 			context.currentMod = binding.mod;
+			const StallMonitor::Scope stall(Stalls(), binding.mod ? binding.mod->Id() : "host", binding.commandName);
 
 			try {
 				if (binding.predicate && !binding.predicate(context, event)) return;
@@ -202,6 +205,8 @@ namespace Framework {
 		std::vector<const IMod*> faultedMods;       // newly faulted, drained by TakeFaultedMods
 		KeyResolver keyResolver;
 		Detail::CommandCollisionDiagnostics collisionDiagnostics;
+		// Only DispatchPending uses it, on MainThread.
+		SearchTypingGate::TypedKeyFilter typedKeys;
 		mutable std::mutex mutex;
 	};
 
@@ -240,10 +245,13 @@ namespace Framework {
 	}
 
 	void CommandRouter::DispatchPending(ModContext& context, const std::deque<KeyEvent>& events, bool gameLoaded, const OwnerAvailabilityFn& ownerAvailable) {
-		if (!gameLoaded) return; // Input received during startup is deliberately discarded (drained by the caller, not replayed).
+		if (!gameLoaded || events.empty()) return; // Input received during startup is deliberately discarded (drained by the caller, not replayed).
 
 		const auto routing = impl->SnapshotRouting();
 		for (const KeyEvent& event : events) {
+			if (impl->typedKeys.Swallows(event, SearchTypingGate::SwallowsKeyNow(event)))
+				continue;
+
 			impl->DispatchEvent(context, event, routing, ownerAvailable);
 		}
 	}

@@ -1,0 +1,298 @@
+<UserControl
+    x:Class="RSMods.Views.AsioSettingsView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="clr-namespace:RSMods.ViewModels"
+    xmlns:conv="clr-namespace:RSMods.Converters"
+    x:DataType="vm:AsioSettingsViewModel">
+
+    <UserControl.Styles>
+        <!-- Two cards per row, one once two no longer fit. -->
+        <Style Selector="WrapPanel#Columns > :is(Control)">
+            <Setter Property="Width" Value="{Binding $parent[WrapPanel].Bounds.Width, Converter={x:Static conv:ColumnWidthConverter.Instance}, ConverterParameter=440}" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+        </Style>
+        <Style Selector="WrapPanel#Columns Border.card">
+            <Setter Property="Margin" Value="0,0,18,18" />
+        </Style>
+        <Style Selector="TextBlock.unit">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,8,0" />
+            <Setter Property="Opacity" Value="0.7" />
+        </Style>
+        <Style Selector="ComboBox.driver">
+            <Setter Property="Width" Value="220" />
+            <Setter Property="PlaceholderText" Value="Choose a driver" />
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.Resources>
+        <!-- One input channel; Input 0, Input 1 and Input Mic share the same shape. -->
+        <DataTemplate x:Key="InputCard" x:DataType="vm:AsioInputViewModel">
+            <Border Classes="card">
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                        <StackPanel Spacing="4">
+                            <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
+                            <TextBlock Classes="hint" Text="{Binding Hint}" />
+                        </StackPanel>
+                        <CheckBox
+                            Grid.Column="1" VerticalAlignment="Top"
+                            AutomationProperties.Name="{Binding Title, StringFormat='Enable {0}'}"
+                            Content="Enabled"
+                            IsChecked="{Binding Enabled}" />
+                    </Grid>
+
+                    <StackPanel Spacing="12" IsEnabled="{Binding Enabled}">
+                        <Grid Classes="field" ColumnDefinitions="*,Auto">
+                            <StackPanel>
+                                <TextBlock Text="Driver" />
+                                <TextBlock Classes="hint" IsVisible="{Binding DriverNotInstalled}" Text="Saved, but not an installed ASIO driver." />
+                            </StackPanel>
+                            <ComboBox
+                                Classes="driver"
+                                AutomationProperties.Name="{Binding Title, StringFormat='{}{0} driver'}"
+                                ItemsSource="{Binding AvailableDrivers}"
+                                SelectedItem="{Binding Driver}" />
+                        </Grid>
+                        <Grid Classes="field" ColumnDefinitions="*,Auto">
+                            <StackPanel>
+                                <TextBlock Text="Channel" />
+                                <TextBlock Classes="hint" Text="The input number minus one: the 2nd input is channel 1." />
+                            </StackPanel>
+                            <NumericUpDown
+                                AutomationProperties.Name="{Binding Title, StringFormat='{}{0} channel'}"
+                                Increment="1"
+                                Minimum="{Binding ChannelMin}"
+                                Maximum="{Binding ChannelMax}"
+                                Value="{Binding Channel}" />
+                        </Grid>
+                        <Grid Classes="field" ColumnDefinitions="*,Auto">
+                            <CheckBox
+                                AutomationProperties.Name="{Binding Title, StringFormat='{}{0} software master volume control'}"
+                                Content="Software master volume"
+                                IsChecked="{Binding EnableMasterVolume}" />
+                            <NumericUpDown
+                                AutomationProperties.Name="{Binding Title, StringFormat='{}{0} master volume percent'}"
+                                IsEnabled="{Binding EnableMasterVolume}"
+                                Increment="1"
+                                Minimum="{Binding VolumePercentMin}"
+                                Maximum="{Binding VolumePercentMax}"
+                                Value="{Binding MasterVolumePercent}">
+                                <NumericUpDown.InnerRightContent>
+                                    <TextBlock Classes="unit" Text="%" />
+                                </NumericUpDown.InnerRightContent>
+                            </NumericUpDown>
+                        </Grid>
+                        <CheckBox
+                            AutomationProperties.Name="{Binding Title, StringFormat='{}{0} software endpoint volume control'}"
+                            Content="Software endpoint volume"
+                            IsChecked="{Binding EnableEndpointVolume}" />
+                        <Grid Classes="field" ColumnDefinitions="*,Auto">
+                            <StackPanel>
+                                <TextBlock Text="Ref-count hack" />
+                                <TextBlock Classes="hint" Text="Automatic detects ASIO4ALL; On and Off override detection." TextWrapping="Wrap" />
+                            </StackPanel>
+                            <ComboBox
+                                Grid.Column="1"
+                                AutomationProperties.Name="{Binding Title, StringFormat='{}{0} ref-count hack mode'}"
+                                ItemsSource="{Binding RefCountHackModes}"
+                                SelectedItem="{Binding RefCountHack}" />
+                        </Grid>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="{StaticResource PageOuterMaxWidth}" />
+            </Grid.ColumnDefinitions>
+        <StackPanel Classes="page" HorizontalAlignment="Stretch">
+            <!-- The save status sits beside the title, so it appearing doesn't push the page down. -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <TextBlock Classes="h1" Text="RS_ASIO settings" />
+                <TextBlock
+                    Grid.Column="1" VerticalAlignment="Bottom" Margin="0,0,18,0"
+                    FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis"
+                    Text="{Binding StatusMessage}" />
+            </Grid>
+
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Classes="hint" VerticalAlignment="Center" Text="RS_ASIO is made by mdias." />
+                <Button
+                    Classes="link"
+                    VerticalAlignment="Center"
+                    Content="RS__ASIO on GitHub"
+                    AutomationProperties.Name="Open RS_ASIO on GitHub"
+                    Command="{Binding OpenLinkCommand}"
+                    CommandParameter="https://github.com/mdias/rs_asio" />
+            </StackPanel>
+
+            <Border Classes="warning" Margin="0,0,18,0" IsVisible="{Binding HasSetupWarning}">
+                <StackPanel Spacing="4">
+                    <TextBlock FontWeight="SemiBold" Text="RS_ASIO isn't set up" />
+                    <TextBlock TextWrapping="Wrap" Text="{Binding SetupWarning}" />
+                </StackPanel>
+            </Border>
+
+            <WrapPanel x:Name="Columns" Orientation="Horizontal">
+                <!-- General: [Config] and [Asio] -->
+                <StackPanel>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock FontWeight="SemiBold" Text="General" />
+
+                            <CheckBox AutomationProperties.Name="Enable ASIO" IsChecked="{Binding EnableAsio}">
+                                <StackPanel Spacing="1">
+                                    <TextBlock Text="Enable ASIO" />
+                                    <TextBlock Classes="hint" Text="Routes audio through your audio interface to lower latency; the main reason to use RS_ASIO." />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox AutomationProperties.Name="Enable WASAPI inputs" IsChecked="{Binding EnableWasapiInputs}">
+                                <StackPanel Spacing="1">
+                                    <TextBlock Text="Enable WASAPI inputs" />
+                                    <TextBlock Classes="hint" Text="Lets a USB cable play alongside your audio interface in multiplayer." />
+                                </StackPanel>
+                            </CheckBox>
+                            <Grid Classes="field" ColumnDefinitions="*,Auto">
+                                <StackPanel>
+                                    <TextBlock Text="WASAPI outputs" />
+                                    <TextBlock Classes="hint" Text="On if your headphones don't go through the audio interface. Prompt asks at every launch." />
+                                </StackPanel>
+                                <ComboBox
+                                    AutomationProperties.Name="WASAPI outputs"
+                                    ItemsSource="{Binding WasapiOutputModes}"
+                                    SelectedItem="{Binding WasapiOutputs}" />
+                            </Grid>
+
+                            <Border Classes="divider" />
+
+                            <Grid Classes="field" ColumnDefinitions="*,Auto">
+                                <StackPanel>
+                                    <TextBlock Text="Buffer size" />
+                                    <TextBlock Classes="hint" Text="Driver uses your device's setting, host uses Rocksmith's, custom uses the size below." />
+                                </StackPanel>
+                                <ComboBox
+                                    AutomationProperties.Name="Buffer size mode"
+                                    ItemsSource="{Binding BufferModes}"
+                                    SelectedItem="{Binding BufferSizeMode}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="*,Auto" IsEnabled="{Binding IsCustomBufferSize}">
+                                <StackPanel>
+                                    <TextBlock Text="Custom buffer size" />
+                                    <TextBlock Classes="hint" Text="Leave blank for the default: 128 samples. Lower means less latency but more chance of crackling." />
+                                </StackPanel>
+                                <NumericUpDown
+                                    AutomationProperties.Name="Custom buffer size"
+                                    Increment="1"
+                                    Minimum="{Binding CustomBufferSizeMin}"
+                                    Maximum="{Binding CustomBufferSizeMax}"
+                                    Watermark="{Binding CustomBufferSizeDefault}"
+                                    Value="{Binding CustomBufferSize}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Output -->
+                <StackPanel>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                                <StackPanel Spacing="4">
+                                    <TextBlock FontWeight="SemiBold" Text="Output" />
+                                    <TextBlock Classes="hint" Text="Headphones or speakers on an ASIO device." />
+                                </StackPanel>
+                                <CheckBox
+                                    Grid.Column="1" VerticalAlignment="Top"
+                                    AutomationProperties.Name="Enable Output"
+                                    Content="Enabled"
+                                    IsChecked="{Binding OutputEnabled}" />
+                            </Grid>
+
+                            <StackPanel Spacing="12" IsEnabled="{Binding OutputEnabled}">
+                                <Grid Classes="field" ColumnDefinitions="*,Auto">
+                                    <StackPanel>
+                                        <TextBlock Text="Driver" />
+                                        <TextBlock Classes="hint" IsVisible="{Binding OutputDriverNotInstalled}" Text="Saved, but not an installed ASIO driver." />
+                                    </StackPanel>
+                                    <ComboBox
+                                        Classes="driver"
+                                        AutomationProperties.Name="Output driver"
+                                        ItemsSource="{Binding AvailableDrivers}"
+                                        SelectedItem="{Binding OutputDriver}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="*,Auto">
+                                    <StackPanel>
+                                        <TextBlock Text="Base channel" />
+                                        <TextBlock Classes="hint" Text="The output number minus one: the 2nd output is channel 1." />
+                                    </StackPanel>
+                                    <NumericUpDown
+                                        AutomationProperties.Name="Output base channel"
+                                        Increment="1"
+                                        Minimum="{Binding ChannelMin}"
+                                        Maximum="{Binding ChannelMax}"
+                                        Value="{Binding OutputBaseChannel}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="*,Auto">
+                                    <StackPanel>
+                                        <TextBlock Text="Also play on channel" />
+                                        <TextBlock Classes="hint" Text="Mirror the output to a second pair, such as headphones. Leave blank to turn this off. Needs RS_ASIO 0.5.6 or later." TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <NumericUpDown
+                                        Grid.Column="1"
+                                        AutomationProperties.Name="Also play on channel"
+                                        Increment="1"
+                                        Minimum="{Binding ChannelMin}"
+                                        Maximum="{Binding ChannelMax}"
+                                        Watermark="Off"
+                                        Value="{Binding OutputAltBaseChannel}" />
+                                </Grid>
+                                <Grid Classes="field" ColumnDefinitions="*,Auto">
+                                    <CheckBox
+                                        AutomationProperties.Name="Output software master volume control"
+                                        Content="Software master volume"
+                                        IsChecked="{Binding OutputEnableMasterVolume}" />
+                                    <NumericUpDown
+                                        AutomationProperties.Name="Output master volume percent"
+                                        IsEnabled="{Binding OutputEnableMasterVolume}"
+                                        Increment="1"
+                                        Minimum="{Binding VolumePercentMin}"
+                                        Maximum="{Binding VolumePercentMax}"
+                                        Value="{Binding OutputMasterVolumePercent}">
+                                        <NumericUpDown.InnerRightContent>
+                                            <TextBlock Classes="unit" Text="%" />
+                                        </NumericUpDown.InnerRightContent>
+                                    </NumericUpDown>
+                                </Grid>
+                                <CheckBox
+                                    AutomationProperties.Name="Output software endpoint volume control"
+                                    Content="Software endpoint volume"
+                                    IsChecked="{Binding OutputEnableEndpointVolume}" />
+                                <Grid Classes="field" ColumnDefinitions="*,Auto">
+                                    <StackPanel>
+                                        <TextBlock Text="Ref-count hack" />
+                                        <TextBlock Classes="hint" Text="Automatic detects ASIO4ALL; On and Off override detection." TextWrapping="Wrap" />
+                                    </StackPanel>
+                                    <ComboBox
+                                        Grid.Column="1"
+                                        AutomationProperties.Name="Output ref-count hack mode"
+                                        ItemsSource="{Binding RefCountHackModes}"
+                                        SelectedItem="{Binding OutputRefCountHack}" />
+                                </Grid>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <ContentControl Content="{Binding Input0}" ContentTemplate="{StaticResource InputCard}" />
+                <ContentControl Content="{Binding Input1}" ContentTemplate="{StaticResource InputCard}" />
+                <ContentControl Content="{Binding InputMic}" ContentTemplate="{StaticResource InputCard}" />
+            </WrapPanel>
+        </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

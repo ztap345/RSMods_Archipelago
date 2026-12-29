@@ -25,6 +25,8 @@ namespace GameState {
 	using namespace std::string_view_literals;
 
 	bool IsInSong();
+	void UpdateSplitSong();
+	// True when the active game is a split-screen session.
 	bool IsMultiplayer();
 	std::string CurrentSelectedUser();
 	std::string GetSongKey();
@@ -32,10 +34,19 @@ namespace GameState {
 	inline std::string lastSongKey = "";
 
 	std::string GetCurrentMenu(bool GameNotLoaded = false);
-	void ToggleCB(bool enabled);
+	std::string ReadCurrentMenu();
+	void ToggleCB(bool enabled, unsigned player = 0);
+	void RestoreCB(unsigned player);
+	void RestoreCB();
 
 	inline static std::string lastMenu = "";
-	inline static bool canGetRealMenu = false;
+	inline std::atomic_bool canGetRealMenu = false;
+	inline std::atomic_bool BootComplete = false;
+
+	// Seam for a main-menu-ready signal. Menu detection normally unlocks the real menu pointer by seeing the title
+	// screen give way to something else between two polls; code that knows the main menu is up by other means (a hook
+	// on its construction, say) calls this so a title screen passed between polls cannot leave detection locked.
+	inline void UnlockRealMenu() { canGetRealMenu = true; BootComplete = true; }
 
 	inline std::string previousMenu, currentMenu; // What is the last menu, and the current menu?
 	inline std::atomic_bool GameLoaded = false; // Has the game gotten to the main menu where you can pick the gamemodes?
@@ -55,7 +66,6 @@ namespace GameState {
 	};
 
 	inline constexpr std::array tuningMenus = { // These are all the menus where you need to tune
-		"SelectionListDialog"sv,
 		"LearnASong_PreSongTuner"sv,
 		"LearnASong_PreSongTunerMP"sv,
 		"NonStopPlay_PreSongTuner"sv,
@@ -67,6 +77,8 @@ namespace GameState {
 		"UIMenu_TunerMP"sv,
 		"Guitarcade_Tuner"sv,
 		"Tuner"sv,
+		"TunerMP"sv,
+		"LearnASong_PauseTunerMP"sv,
 		"Duet_PreSongTuner"sv,
 		"H2H_PreSongTuner"sv,
 		"GETuner"sv,
@@ -75,11 +87,14 @@ namespace GameState {
 
 	inline constexpr std::array songMenus = { // These are all the menus where you would play guitar games.
 		"LearnASong_Game"sv,
+		"Split_Game"sv,
 		"NonStopPlay_Game"sv,
 		"ScoreAttack_Game"sv,
 		"LearnASong_Pause"sv,
 		"NonStopPlay_Pause"sv,
 		"ScoreAttack_Pause"sv,
+		"SplitDuet_Pause"sv,
+		"SplitH2H_Pause"sv,
 		"LearnASong_RiffRepeater"sv,
 		"RiffRepeater_AdvancedSettings"sv,
 		"SessionMode_Game"sv,
@@ -95,8 +110,12 @@ namespace GameState {
 		"GuidedExperience_Pause"sv
 	};
 
+	inline constexpr std::array sessionModes = { // Session Mode gameplay and pause menus.
+		"SessionMode_Game"sv,
+		"SessionMode_PauseGame"sv
+	};
+
 	inline constexpr std::array preSongTuners = { // Tuning menus where we aren't in the song
-		"SelectionListDialog"sv,
 		"LearnASong_PreSongTuner"sv,
 		"LearnASong_PreSongTunerMP"sv,
 		"NonStopPlay_PreSongTuner"sv,
@@ -111,11 +130,14 @@ namespace GameState {
 
 	inline constexpr std::array songModes = { // These are all the menus where you would play guitar games.
 		"LearnASong_Game"sv,
+		"Split_Game"sv,
 		"NonStopPlay_Game"sv,
 		"ScoreAttack_Game"sv,
 		"LearnASong_Pause"sv,
 		"NonStopPlay_Pause"sv,
 		"ScoreAttack_Pause"sv,
+		"SplitDuet_Pause"sv,
+		"SplitH2H_Pause"sv,
 
 		// Riff Repeater (RR)
 		"RiffRepeater"sv,
@@ -125,6 +147,7 @@ namespace GameState {
 
 		// Misc menus
 		"Tuner"sv,
+		"LearnASong_PauseTunerMP"sv,
 		"MixerMenu"sv,
 		"HelpList"sv,
 		"SideList"sv,
@@ -137,6 +160,8 @@ namespace GameState {
 		"NonStopPlay_PreSongTunerMP"sv,
 		"SessionMode_PreSMTunerMP"sv,
 		"UIMenu_TunerMP"sv,
+		"TunerMP"sv,
+		"LearnASong_PauseTunerMP"sv,
 		"Duet_PreSongTuner"sv,
 		"H2H_PreSongTuner"sv
 	};
@@ -222,22 +247,36 @@ namespace GameState {
 		"UplayAccountCreationDialog"sv // User needs to create a uPlay account.
 	};
 
+	// A menu overlay can replace Split_Game while both players keep playing.
+	using SplitCharts = std::array<uintptr_t, 2>;
+
+	inline bool KeepSplitSong(std::string_view menu, SplitCharts previous, SplitCharts charts) {
+		if (!charts[0] || !charts[1]) return false;
+		if (menu == "Split_Game") return true;
+		if (previous != charts) return false;
+
+		const bool leaving = menu == "MainMenu" || menu == "MP_Main" || menu == "MP_Options";
+		return !leaving && !Contains(menu, scoreScreens) && !Contains(menu, preSongTuners);
+	}
+
 	namespace Menus {
 		bool IsInMultiplayerTunerMenus();
 		bool IsInScoreMenus();
 		bool IsInTuningMenus();
 		bool IsInPreSongTuner();
 		bool IsInSongModes();
-		bool IsInScoreAttackModes();
-		bool IsInLearnASongModes();
+		bool IsInScoreAttackModes(std::string_view menu = currentMenu);
+		bool IsInLearnASongModes(std::string_view menu = currentMenu);
 		bool IsInLearnASongPauseModes();
 		bool IsInModesWithAllowedFastRiffRepeater();
-		bool IsInOnlineModes();
+		bool IsInOnlineModes(std::string_view menu);
 		bool IsInLASPlayingModes();
 		bool IsOnScoreScreens();
 		bool IsInLessonModes();
+		bool IsInSessionModes();
 		bool IsInMenusWithDisallowedAutoEnter();
 		bool IsInCalibrationMenus();
+		bool IsInSongModeWithoutSong();
 		bool IsInGuitarcadeGame();
 	}
 };

@@ -1,0 +1,271 @@
+<UserControl
+    x:Class="RSMods.Views.RocksmithSettingsView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="clr-namespace:RSMods.ViewModels"
+    xmlns:conv="clr-namespace:RSMods.Converters"
+    x:DataType="vm:RocksmithSettingsViewModel">
+
+    <UserControl.Styles>
+        <Style Selector="NumericUpDown.dimension">
+            <Setter Property="Width" Value="80" />
+            <Setter Property="ShowButtonSpinner" Value="False" />
+            <Setter Property="Increment" Value="1" />
+            <Setter Property="Minimum" Value="0" />
+        </Style>
+        <!-- Each column of cards takes half the page, or all of it once two no longer fit. -->
+        <Style Selector="WrapPanel#Columns > :is(Control)">
+            <Setter Property="Width" Value="{Binding $parent[WrapPanel].Bounds.Width, Converter={x:Static conv:ColumnWidthConverter.Instance}, ConverterParameter=440}" />
+        </Style>
+        <Style Selector="WrapPanel#Columns Border.card">
+            <Setter Property="Margin" Value="0,0,18,18" />
+        </Style>
+        <Style Selector="WrapPanel.effects > CheckBox">
+            <Setter Property="Width" Value="{Binding $parent[WrapPanel].Bounds.Width, Converter={x:Static conv:ColumnWidthConverter.Instance}, ConverterParameter=210}" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+    </UserControl.Styles>
+
+    <ScrollViewer>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="{StaticResource PageOuterMaxWidth}" />
+            </Grid.ColumnDefinitions>
+        <StackPanel Classes="page" HorizontalAlignment="Stretch">
+            <!-- The save status sits beside the title, so it appearing doesn't push the page down. -->
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <TextBlock Classes="h1" Text="Rocksmith settings" />
+                <TextBlock
+                    Grid.Column="1" VerticalAlignment="Bottom" Margin="0,0,18,0"
+                    FontSize="12" Opacity="0.7" TextTrimming="CharacterEllipsis"
+                    Text="{Binding StatusMessage}" />
+            </Grid>
+
+            <WrapPanel x:Name="Columns" Orientation="Horizontal">
+                <StackPanel>
+                    <!-- Audio -->
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <StackPanel Spacing="4">
+                                <TextBlock FontWeight="SemiBold" Text="Audio" />
+                                <TextBlock Classes="hint" Text="If audio crackles or lags, work down this list: each fallback trades latency for stability." />
+                            </StackPanel>
+
+                            <CheckBox AutomationProperties.Name="Exclusive mode" IsChecked="{Binding ExclusiveMode}">
+                                <StackPanel Spacing="1">
+                                    <TextBlock Text="Exclusive mode" />
+                                    <TextBlock Classes="hint" Text="Gives Rocksmith exclusive control of your PC's audio. Turning it off adds latency." />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox AutomationProperties.Name="Win32 ultra-low-latency mode" IsChecked="{Binding Win32UltraLowLatencyMode}">
+                                <StackPanel Spacing="1">
+                                    <TextBlock Text="Win32 ultra-low-latency mode" />
+                                    <TextBlock Classes="hint" Text="Turn off if audio crackles: falls back to the original, higher-latency audio settings." />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox AutomationProperties.Name="Force WDM" IsChecked="{Binding ForceWdm}">
+                                <StackPanel Spacing="1">
+                                    <TextBlock Text="Force WDM" />
+                                    <TextBlock Classes="hint" Text="An older Windows audio path, for when nothing else fixes latency or audio issues. Can add latency." />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox AutomationProperties.Name="Force DirectX sink" IsChecked="{Binding ForceDirectXSink}">
+                                <StackPanel Spacing="1">
+                                    <TextBlock Text="Force DirectX sink" />
+                                    <TextBlock Classes="hint" Text="Last resort: an even older audio path that almost always adds high latency." />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox AutomationProperties.Name="Enable microphone" IsChecked="{Binding EnableMicrophone}">
+                                <StackPanel Spacing="1">
+                                    <TextBlock Text="Enable microphone" />
+                                    <TextBlock Classes="hint" Text="Needed for singing." />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox AutomationProperties.Name="Real Tone cable only" IsChecked="{Binding RealToneCableOnly}">
+                                <StackPanel Spacing="1">
+                                    <TextBlock Text="Real Tone cable only" />
+                                    <TextBlock Classes="hint" Text="Only official cables work, so Rocksmith can't take over your microphone." />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox AutomationProperties.Name="Right input channel" IsChecked="{Binding RightInputChannel}">
+                                <StackPanel Spacing="1">
+                                    <TextBlock Text="Right input channel" />
+                                    <TextBlock Classes="hint" Text="For a guitar in the second (right) input of a stereo audio interface. Rocksmith normally listens to the first." />
+                                </StackPanel>
+                            </CheckBox>
+                            <CheckBox AutomationProperties.Name="Dump audio log" IsChecked="{Binding DumpAudioLog}">
+                                <StackPanel Spacing="1">
+                                    <TextBlock Text="Dump audio log" />
+                                    <TextBlock Classes="hint" Text="Writes audiodump.txt next to the game for Ubisoft support. Hurts performance, so leave it off to play." />
+                                </StackPanel>
+                            </CheckBox>
+
+                            <Border Classes="divider" />
+
+                            <Grid Classes="field" ColumnDefinitions="*,Auto">
+                                <StackPanel>
+                                    <TextBlock Text="Latency buffer" />
+                                    <TextBlock Classes="hint" Text="Fewer buffers lower latency but make crackling more likely." />
+                                </StackPanel>
+                                <NumericUpDown
+                                    AutomationProperties.Name="Latency buffer"
+                                    Increment="1"
+                                    Minimum="{Binding LatencyBufferMin}"
+                                    Maximum="{Binding LatencyBufferMax}"
+                                    Value="{Binding LatencyBuffer}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="*,Auto">
+                                <StackPanel>
+                                    <TextBlock Text="Max output buffer size" />
+                                    <TextBlock Classes="hint" Text="0 lets Rocksmith choose. Most cards use 1024, fast PCs manage 512; without exclusive mode you may need more." />
+                                </StackPanel>
+                                <NumericUpDown
+                                    AutomationProperties.Name="Max output buffer size"
+                                    Increment="1" Minimum="0"
+                                    Value="{Binding MaxOutputBufferSize}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="*,Auto">
+                                <StackPanel>
+                                    <TextBlock Text="Output device" />
+                                    <TextBlock Classes="hint" Text="Choose the WASAPI output Rocksmith should open. System default follows Windows; this does not choose an RS_ASIO driver." TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ComboBox
+                                    Grid.Column="1"
+                                    AutomationProperties.Name="Output device"
+                                    ItemsSource="{Binding PlaybackDevices}"
+                                    IsVisible="{Binding CanSelectPlaybackDevice}"
+                                    SelectedItem="{Binding SelectedPlaybackDevice}" />
+                                <TextBlock
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    IsVisible="{Binding ShowPlaybackDeviceValue}"
+                                    Text="{Binding PlaybackDeviceDisplay}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Net -->
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <TextBlock FontWeight="SemiBold" Text="Network" />
+                            <CheckBox AutomationProperties.Name="Use proxy" IsChecked="{Binding UseProxy}">
+                                <StackPanel Spacing="1">
+                                    <TextBlock Text="Use proxy" />
+                                    <TextBlock Classes="hint" Text="Connects to the Rocksmith servers through a proxy. What it's actually used for is unknown." />
+                                </StackPanel>
+                            </CheckBox>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Renderer -->
+                <StackPanel>
+                    <Border Classes="card">
+                        <StackPanel Spacing="12">
+                            <StackPanel Spacing="4">
+                                <TextBlock FontWeight="SemiBold" Text="Graphics" />
+                                <TextBlock Classes="hint" Text="Display mode, resolution and visual effects." />
+                            </StackPanel>
+
+                            <Grid Classes="field" ColumnDefinitions="*,Auto">
+                                <StackPanel>
+                                    <TextBlock Text="Fullscreen" />
+                                    <TextBlock Classes="hint" Text="Non-exclusive keeps other windows usable on a second monitor." />
+                                </StackPanel>
+                                <ComboBox
+                                    AutomationProperties.Name="Fullscreen"
+                                    ItemsSource="{Binding FullscreenModes}"
+                                    SelectedItem="{Binding Fullscreen}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="*,Auto">
+                                <StackPanel>
+                                    <TextBlock Text="Visual quality" />
+                                    <TextBlock Classes="hint" TextWrapping="Wrap" Text="Low, Medium and High set post effects, high-res scope and depth of field; Custom lets you choose them." />
+                                </StackPanel>
+                                <ComboBox
+                                    AutomationProperties.Name="Visual quality"
+                                    ItemsSource="{Binding VisualQualityModes}"
+                                    SelectedItem="{Binding VisualQuality}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="*,Auto">
+                                <StackPanel>
+                                    <TextBlock Text="MSAA samples" />
+                                    <TextBlock Classes="hint" Text="Anti-aliasing." />
+                                </StackPanel>
+                                <ComboBox
+                                    AutomationProperties.Name="MSAA samples"
+                                    ItemsSource="{Binding MsaaModes}"
+                                    SelectedItem="{Binding MsaaSamples}" />
+                            </Grid>
+                            <Grid Classes="field" ColumnDefinitions="*,Auto">
+                                <StackPanel>
+                                    <TextBlock Text="Screen resolution" />
+                                    <TextBlock Classes="hint" Text="Width × height in pixels." />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                    <NumericUpDown Classes="dimension" AutomationProperties.Name="Screen width" Value="{Binding ScreenWidth}" />
+                                    <TextBlock VerticalAlignment="Center" Opacity="0.7" Text="×" />
+                                    <NumericUpDown Classes="dimension" AutomationProperties.Name="Screen height" Value="{Binding ScreenHeight}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <Border Classes="divider" IsVisible="{Binding VSync.IsSupportedPlatform}" />
+
+                            <StackPanel Spacing="8" DataContext="{Binding VSync}" IsVisible="{Binding IsSupportedPlatform}">
+                                <Grid Classes="field" ColumnDefinitions="*,Auto">
+                                    <StackPanel>
+                                        <TextBlock Text="VSync" />
+                                        <TextBlock Classes="hint" TextWrapping="Wrap"
+                                                   Text="Matches the frame rate to your display. Turning it off can raise the frame rate and may cause tearing. It changes the game's cache.psarc: turning it off restores the original file, and verifying game files in Steam restores it too. Close Rocksmith first." />
+                                    </StackPanel>
+                                    <ToggleSwitch Grid.Column="1" AutomationProperties.Name="VSync"
+                                                  IsEnabled="{Binding CanToggle}" IsChecked="{Binding IsOn}" />
+                                </Grid>
+                                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Height="3" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding Message}" />
+                                <Button HorizontalAlignment="Left" Content="Check again" Command="{Binding RefreshCommand}" />
+                            </StackPanel>
+
+                            <Border Classes="divider" IsVisible="{Binding VSync.IsSupportedPlatform}" />
+
+                            <WrapPanel Classes="effects" Orientation="Horizontal">
+                                <CheckBox AutomationProperties.Name="Enable post effects" IsEnabled="{Binding CanEditQualityEffects}" IsChecked="{Binding EnablePostEffects}">
+                                    <StackPanel Spacing="1">
+                                        <TextBlock Text="Post effects" />
+                                        <TextBlock Classes="hint" Text="Bloom, glow and color correction." />
+                                    </StackPanel>
+                                </CheckBox>
+                                <CheckBox AutomationProperties.Name="Enable high-res scope" IsEnabled="{Binding CanEditQualityEffects}" IsChecked="{Binding EnableHighResScope}">
+                                    <StackPanel Spacing="1">
+                                        <TextBlock Text="High-res scope" />
+                                        <TextBlock Classes="hint" Text="The high-resolution audio visualizer." />
+                                    </StackPanel>
+                                </CheckBox>
+                                <CheckBox AutomationProperties.Name="Enable shadows" Content="Shadows" IsChecked="{Binding EnableShadows}" />
+                                <CheckBox AutomationProperties.Name="Enable depth of field" Content="Depth of field" IsEnabled="{Binding CanEditQualityEffects}" IsChecked="{Binding EnableDepthOfField}" />
+                            <CheckBox AutomationProperties.Name="Enable per-pixel lighting" Content="Per-pixel lighting" IsChecked="{Binding EnablePerPixelLighting}" />
+                        </WrapPanel>
+
+                        <Border Classes="divider" />
+
+                        <CheckBox AutomationProperties.Name="Show gamepad UI" IsChecked="{Binding ShowGamepadUi}">
+                            <StackPanel Spacing="1">
+                                <TextBlock Text="Show gamepad UI" />
+                                <TextBlock Classes="hint" Text="Shows the controller UI in game." />
+                            </StackPanel>
+                        </CheckBox>
+                        <CheckBox AutomationProperties.Name="Disable browser" IsChecked="{Binding DisableBrowser}">
+                            <StackPanel Spacing="1">
+                                <TextBlock Text="Disable browser" />
+                                <TextBlock Classes="hint" Text="Stops Rocksmith opening its website every two weeks." />
+                            </StackPanel>
+                        </CheckBox>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </WrapPanel>
+        </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

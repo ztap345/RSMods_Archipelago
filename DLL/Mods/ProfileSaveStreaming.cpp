@@ -1,13 +1,16 @@
 #include "../stdafx.h"
 #include "ProfileSaveStreaming.hpp"
+#include "../GameFolderPath.hpp"
 #include "ProfileBackups.hpp"
 #include "JsonNumberHash.hpp"
 #include "../MemUtil.hpp"
 #include "../EngineString.hpp"
 #include "../SamplingProfiler.hpp"
+#include "../Framework/ProfilePatchPolicy.hpp"
+#include <algorithm>
 #include <atomic>
+#include <array>
 #include <condition_variable>
-#include <deque>
 #include <mutex>
 
 namespace ProfileSaveStreaming {
@@ -75,6 +78,7 @@ namespace ProfileSaveStreaming {
 			uint32_t uncompressedSize = 0;
 			Payload payload = Payload::None;
 			bool armed = false;	// The PRFLDB writer asked for the payload; the next compress2 on this thread takes it.
+			Framework::ProfilePatchPolicy::ModeLatch mode;
 		};
 
 		SaveState save;
@@ -88,6 +92,18 @@ namespace ProfileSaveStreaming {
 		std::atomic<bool> streamFailed = false;
 		tCompressBound origCompressBound = nullptr;
 		tCompress2 origCompress2 = nullptr;
+		std::atomic<bool> g_saveGroupEnabled{ false };
+		void* g_nativeCloneSection = nullptr;
+		void* g_nativePrintRoot = nullptr;
+		MemUtil::PreparedPatchSet g_saveGroupPatches;
+
+		bool SaveGroupEnabled() noexcept {
+			return g_saveGroupEnabled.load(std::memory_order_acquire);
+		}
+
+		bool SaveModeEnabled() noexcept {
+			return save.mode.Enabled();
+		}
 
 		void** VTable(void* object) {
 			return *reinterpret_cast<void***>(object);
@@ -160,32 +176,43 @@ namespace ProfileSaveStreaming {
 		std::vector<char> sinkBuffers[sinkBufferCount];
 		std::mutex sinkMutex;
 		std::condition_variable sinkChanged;
-		std::deque<std::pair<size_t, size_t>> filledBuffers; // Index, bytes used
-		std::deque<size_t> freeBuffers;
+		std::array<std::pair<size_t, size_t>, sinkBufferCount> filledBuffers{};
+		std::array<size_t, sinkBufferCount> freeBuffers{};
+		size_t filledHead = 0, filledCount = 0;
+		size_t freeHead = 0, freeCount = 0;
 		bool sinkFinished = false;
 		size_t sinkIndex = 0;
 		size_t sinkUsed = 0;
 
 		void Compressor() {
-			while (true) {
-				std::pair<size_t, size_t> filled;
-				{
-					std::unique_lock lock(sinkMutex);
-					sinkChanged.wait(lock, [] { return !filledBuffers.empty() || sinkFinished; });
-					if (filledBuffers.empty())
-						return;
-					filled = filledBuffers.front();
-					filledBuffers.pop_front();
-				}
+			try {
+				while (true) {
+					std::pair<size_t, size_t> filled;
+					{
+						std::unique_lock lock(sinkMutex);
+						sinkChanged.wait(lock, [] { return filledCount != 0 || sinkFinished; });
+						if (filledCount == 0)
+							return;
+						filled = filledBuffers[filledHead];
+						filledHead = (filledHead + 1) % sinkBufferCount;
+						--filledCount;
+					}
 
-				if (!streamFailed && !Feed(reinterpret_cast<const uint8_t*>(sinkBuffers[filled.first].data()), static_cast<uint32_t>(filled.second), Z_NO_FLUSH))
-					streamFailed = true;
-				save.uncompressedSize += static_cast<uint32_t>(filled.second);
+					if (!streamFailed && !Feed(reinterpret_cast<const uint8_t*>(sinkBuffers[filled.first].data()), static_cast<uint32_t>(filled.second), Z_NO_FLUSH))
+						streamFailed = true;
+					if (!streamFailed)
+						save.uncompressedSize += static_cast<uint32_t>(filled.second);
 
-				{
-					std::lock_guard lock(sinkMutex);
-					freeBuffers.push_back(filled.first);
+					{
+						std::lock_guard lock(sinkMutex);
+						freeBuffers[(freeHead + freeCount) % sinkBufferCount] = filled.first;
+						++freeCount;
+					}
+					sinkChanged.notify_all();
 				}
+			}
+			catch (...) {
+				streamFailed = true;
 				sinkChanged.notify_all();
 			}
 		}
@@ -193,20 +220,27 @@ namespace ProfileSaveStreaming {
 		/// <summary>
 		/// Hand the current buffer to the compressor and take a free one, waiting if it is behind.
 		/// </summary>
-		void FlushSink() {
+		bool FlushSink() {
 			if (sinkUsed == 0)
-				return;
+				return !streamFailed;
 
 			std::unique_lock lock(sinkMutex);
-			filledBuffers.push_back({ sinkIndex, sinkUsed });
+			filledBuffers[(filledHead + filledCount) % sinkBufferCount] = { sinkIndex, sinkUsed };
+			++filledCount;
 			sinkChanged.notify_all();
-			sinkChanged.wait(lock, [] { return !freeBuffers.empty(); });
-			sinkIndex = freeBuffers.front();
-			freeBuffers.pop_front();
+			sinkChanged.wait(lock, [] { return freeCount != 0 || streamFailed.load(); });
+			if (freeCount == 0)
+				return false;
+			sinkIndex = freeBuffers[freeHead];
+			freeHead = (freeHead + 1) % sinkBufferCount;
+			--freeCount;
 			sinkUsed = 0;
+			return true;
 		}
 
 		void Write(const char* bytes, size_t length) {
+			if (streamFailed)
+				return;
 			while (length != 0) {
 				std::vector<char>& buffer = sinkBuffers[sinkIndex];
 				const size_t chunk = (std::min)(length, buffer.size() - sinkUsed);
@@ -214,8 +248,8 @@ namespace ProfileSaveStreaming {
 				sinkUsed += chunk;
 				bytes += chunk;
 				length -= chunk;
-				if (sinkUsed == buffer.size())
-					FlushSink();
+				if (sinkUsed == buffer.size() && !FlushSink())
+					return;
 			}
 		}
 
@@ -228,13 +262,16 @@ namespace ProfileSaveStreaming {
 				return false;
 			}
 
-			filledBuffers.clear();
-			freeBuffers.clear();
+			filledHead = 0;
+			filledCount = 0;
+			freeHead = 0;
+			freeCount = 0;
 			for (size_t i = 1; i < sinkBufferCount; i++)
-				freeBuffers.push_back(i);
+				freeBuffers[freeCount++] = i;
 			sinkIndex = 0;
 			sinkUsed = 0;
 			sinkFinished = false;
+			streamFailed = false;
 			return true;
 		}
 
@@ -276,8 +313,11 @@ namespace ProfileSaveStreaming {
 			va_start(args, format);
 
 			if (format[0] == '%' && format[1] == 'f' && format[2] == '\0') {
-				va_list copy = args;
-				if (WriteWholeNumber(va_arg(copy, double))) {
+				va_list copy;
+				va_copy(copy, args);
+				const bool written = WriteWholeNumber(va_arg(copy, double));
+				va_end(copy);
+				if (written) {
 					va_end(args);
 					return;
 				}
@@ -296,19 +336,34 @@ namespace ProfileSaveStreaming {
 				return;
 			}
 
+			// Each v-call consumes the list it's given, so every one gets its own copy.
 			char buffer[512];
-			const int length = gameVsnprintf(buffer, sizeof(buffer), format, args);
+			va_list attempt;
+			va_copy(attempt, args);
+			const int length = gameVsnprintf(buffer, sizeof(buffer), format, attempt);
+			va_end(attempt);
 			if (length >= 0 && length < static_cast<int>(sizeof(buffer)))
 				Write(buffer, length);
 			else {
-				try {
-					std::vector<char> big(static_cast<size_t>(gameVscprintf(format, args)) + 1);
-					const int bigLength = gameVsnprintf(big.data(), big.size(), format, args);
-					if (bigLength > 0)
-						Write(big.data(), bigLength);
-				}
-				catch (const std::exception&) {
-					streamFailed = true; // We're inside the game's Print, so nothing can be thrown through it.
+				va_list measure;
+				va_copy(measure, args);
+				const int needed = gameVscprintf(format, measure);
+				va_end(measure);
+
+				if (needed < 0)
+					streamFailed = true; // A format the game's printf can't handle; the save is cancelled rather than written short.
+				else {
+					try {
+						std::vector<char> big(static_cast<size_t>(needed) + 1);
+						const int bigLength = gameVsnprintf(big.data(), big.size(), format, args);
+						if (bigLength < 0 || bigLength > needed)
+							streamFailed = true;
+						else
+							Write(big.data(), static_cast<size_t>(bigLength));
+					}
+					catch (const std::exception&) {
+						streamFailed = true; // We're inside the game's Print, so nothing can be thrown through it.
+					}
 				}
 			}
 			va_end(args);
@@ -447,6 +502,8 @@ namespace ProfileSaveStreaming {
 		/// We already have the compressed data, and the game's commit step passes an empty buffer because our JSON string is empty.
 		/// </summary>
 		uint32_t __cdecl CompressBound(uint32_t sourceLen) {
+			if (!SaveModeEnabled())
+				return origCompressBound(sourceLen);
 			if (sourceLen == 0 && OnSaveThread() && save.payload == Payload::Streamed) {
 				save.armed = true;
 				return static_cast<uint32_t>(save.compressed.size());
@@ -459,6 +516,8 @@ namespace ProfileSaveStreaming {
 		/// Any other empty source is a cancelled save. Failing here takes the writer's own "couldn't write the file" path, so the file isn't touched.
 		/// </summary>
 		int __cdecl Compress2(uint8_t* dest, uint32_t* destLen, const uint8_t* source, uint32_t sourceLen, int level) {
+			if (!SaveModeEnabled())
+				return origCompress2(dest, destLen, source, sourceLen, level);
 			if (sourceLen != 0)
 				return origCompress2(dest, destLen, source, sourceLen, level);
 
@@ -489,6 +548,13 @@ namespace ProfileSaveStreaming {
 
 		void __declspec(naked) cloneSectionHook() {
 			__asm {
+				pushfd
+				pushad
+				call SaveModeEnabled
+				test al, al
+				jz native
+				popad
+				popfd
 				pushad
 				push ebx						// Section value (the game holds a reference until the jump back)
 				lea eax, [ebp - 0x20]			// Section name
@@ -498,11 +564,22 @@ namespace ProfileSaveStreaming {
 				popad
 				push offset Offsets::ptr_profileSaveCloneSectionJmpBck // Releases the section, skipping the clone and insert.
 				jmp MemUtil::JumpToVersioned
+			native:
+				popad
+				popfd
+				jmp dword ptr [g_nativeCloneSection]
 			}
 		}
 
 		void __declspec(naked) printRootHook() {
 			__asm {
+				pushfd
+				pushad
+				call SaveModeEnabled
+				test al, al
+				jz native
+				popad
+				popfd
 				pushad
 				push dword ptr [ebp - 0x3C]		// Output string
 				push ebx						// Root
@@ -511,6 +588,10 @@ namespace ProfileSaveStreaming {
 				popad
 				push offset Offsets::ptr_profileSavePrintRootJmpBck
 				jmp MemUtil::JumpToVersioned
+			native:
+				popad
+				popfd
+				jmp dword ptr [g_nativePrintRoot]
 			}
 		}
 
@@ -528,58 +609,343 @@ namespace ProfileSaveStreaming {
 			}
 		}
 
-		uintptr_t CallTarget(VersioningStruct<uintptr_t>& callSite) {
+		constexpr uint8_t expectedCloneSection[] = { 0x8B, 0x13, 0x8B, 0x52, 0x10 };
+		constexpr uint8_t expectedPrintRoot[] = { 0x8B, 0x45, 0xC4, 0x8B, 0x13 };
+		// cmp dword ptr [profile adapter], 0. The absolute operand differs per build: 2022 0x01374E94, LP base + 0xF75E94.
+		constexpr uint8_t expectedLoadTick[] = { 0x83, 0x3D, 0x94, 0x4E, 0x37, 0x01, 0x00 };
+		constexpr uint8_t expectedClearDocument[] = { 0x8B, 0x56, 0x14, 0x8D, 0x4E, 0x10 };
+		constexpr uint8_t expectedPlaynextTrim[] = { 0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x18 };
+
+		// The reviewed target of each redirected CALL, per build (decoded 2026-10-23: same prologue bytes on both builds).
+		// An unknown site returns 0, which fails validation and leaves the group off.
+		uintptr_t ExpectedCallTarget(VersioningStruct<uintptr_t>& callSite, uintptr_t site2022, uintptr_t target2022, uintptr_t siteRvaLP, uintptr_t targetRvaLP) {
 			const uintptr_t site = callSite.Get();
-			return site + 5 + *reinterpret_cast<int32_t*>(site + 1);
+			if (site == site2022)
+				return target2022;
+			if (site == Offsets::baseHandle + siteRvaLP)
+				return Offsets::baseHandle + targetRvaLP;
+			return 0;
 		}
 
-		/// <summary>
-		/// Hooks that only work together. If one can't be placed, Undo puts back the ones that were, so the game never runs with half of them.
-		/// </summary>
-		class PatchGroup {
-			struct Saved {
-				uintptr_t address;
-				uint8_t bytes[8];
-				size_t length;
-			};
-			std::vector<Saved> saved;
-
-			void Save(uintptr_t address, size_t length) {
-				Saved entry{ address, {}, length };
-				memcpy(entry.bytes, reinterpret_cast<void*>(address), length);
-				saved.push_back(entry);
-			}
-
-		public:
-			bool Hook(VersioningStruct<uintptr_t>& at, void* hook, int length) {
-				Save(at.Get(), length);
-				if (!MemUtil::PlaceHook(at, hook, length))
-					return false;
-				FlushInstructionCache(GetCurrentProcess(), (void*)at.Get(), length);
+		bool ExpectedLoadTickBytes(std::array<uint8_t, sizeof(expectedLoadTick)>& expected) {
+			const uintptr_t site = Offsets::ptr_profileLoadTick.Get();
+			if (site == 0x008CB326) {
+				memcpy(expected.data(), expectedLoadTick, sizeof(expectedLoadTick));
 				return true;
 			}
+			if (site == Offsets::baseHandle + 0x004CA986)
+				return Framework::ProfilePatchPolicy::BuildLearnAndPlayLoadTickExpected(
+					static_cast<uint32_t>(Offsets::baseHandle), expected);
+			return false;
+		}
 
-			/// <summary>
-			/// Point a CALL rel32 somewhere else. Read the original target with CallTarget first.
-			/// </summary>
-			bool Redirect(VersioningStruct<uintptr_t>& callSite, void* newTarget) {
-				const uintptr_t site = callSite.Get();
-				Save(site + 1, sizeof(int32_t));
-				const int32_t relative = static_cast<int32_t>(reinterpret_cast<uintptr_t>(newTarget) - (site + 5));
-				if (!MemUtil::PatchAdr(site + 1, &relative, sizeof(relative), false))
-					return false;
-				FlushInstructionCache(GetCurrentProcess(), (void*)site, 5);
-				return true;
+		bool ApplySinglePatch(const MemUtil::PreparedPatchRequest& request, const char* group) {
+			MemUtil::PreparedPatchSet patch;
+			if (!patch.Prepare(std::span<const MemUtil::PreparedPatchRequest>(&request, 1))) {
+				patch.Report(group);
+				return false;
 			}
+			const bool installed = patch.Commit() == MemUtil::PatchResult::Installed;
+			patch.Report(group);
+			return installed;
+		}
 
-			void Undo() {
-				for (auto it = saved.rbegin(); it != saved.rend(); it++) {
-					MemUtil::PatchAdr(reinterpret_cast<LPVOID>(it->address), it->bytes, it->length);
-					FlushInstructionCache(GetCurrentProcess(), (void*)it->address, it->length);
-				}
-				saved.clear();
+		// ---- Allocator chunk table growth ----
+
+		// efd::FixedSizeAllocator keeps one 8-byte descriptor per chunk in an array (this+0x14, count this+0x18, capacity this+0x1C).
+		// When FillCache adds a chunk (2022 0x0091FD5A) it asks for capacity count + 1, so every new chunk reallocates and copies the
+		// whole array: O(chunks^2) bytes moved over a big profile load. This grows the capacity to at least double instead. The code
+		// after it already reallocates and refreshes every pointer into the array, so only the size it asks for changes.
+		uintptr_t g_chunkGrowthResume = 0;
+		std::atomic<bool> g_chunkGrowthEnabled{ false };
+		void* g_nativeChunkGrowth = nullptr;
+		MemUtil::PreparedPatchSet g_chunkGrowthPatches;
+
+		bool ChunkGrowthEnabled() noexcept {
+			return g_chunkGrowthEnabled.load(std::memory_order_acquire);
+		}
+
+		void __declspec(naked) chunkGrowthHook() {
+			__asm {
+				pushfd
+				pushad
+				call ChunkGrowthEnabled
+				test al, al
+				jz native
+				popad
+				popfd
+				// The replaced instructions: capacity, count + 1, compare
+				mov eax, dword ptr [esi + 0x1C]
+				inc edi
+				cmp edi, eax
+				jbe fits
+				push eax
+				// Grow to at least twice the old capacity
+				add eax, eax
+				cmp edi, eax
+				jae keep
+				mov edi, eax
+			keep:
+				pop eax
+				// Flags for the game's jbe: above, so it reallocates to EDI
+				cmp edi, eax
+			fits:
+				jmp dword ptr [g_chunkGrowthResume]
+			native:
+				popad
+				popfd
+				jmp dword ptr [g_nativeChunkGrowth]
 			}
+		}
+
+		// mov eax,[esi+1C]; inc edi; cmp edi,eax; jbe; push file; add eax,eax; push 0x120; add eax,eax; push func; add eax,eax
+		constexpr uint8_t kChunkGrowthPattern[] = {
+			0x8B, 0x46, 0x1C, 0x47, 0x3B, 0xF8, 0x76, 0x00, 0x68, 0x00, 0x00, 0x00, 0x00, 0x03, 0xC0, 0x68, 0x20, 0x01, 0x00, 0x00,
+			0x03, 0xC0, 0x68, 0x00, 0x00, 0x00, 0x00, 0x03, 0xC0
 		};
+		constexpr char kChunkGrowthMask[] = "xxxxxxx?x????xxxxxxxxxx????xx";
+		static_assert(sizeof(kChunkGrowthPattern) == sizeof(kChunkGrowthMask) - 1);
+		constexpr uint8_t kChunkGrowthHookBytes[] = { 0x8B, 0x46, 0x1C, 0x47, 0x3B, 0xF8 };
+
+		// The only match in the game's code, or 0 when there is none or more than one.
+		uintptr_t FindUniquePattern(const uint8_t* pattern, const char* mask) {
+			const uint32_t start = MemUtil::GetTextSectionAddress();
+			const uint32_t length = MemUtil::GetTextSectionLength();
+			if (!start || !length)
+				return 0;
+			const size_t found = MemUtil::Detail::FindUniquePatternOffset(
+				reinterpret_cast<const unsigned char*>(static_cast<uintptr_t>(start)), length, pattern, mask);
+			return found == length ? 0 : start + found;
+		}
+
+		void InitializeChunkTableGrowth() {
+			const uintptr_t site = FindUniquePattern(kChunkGrowthPattern, kChunkGrowthMask);
+			if (!site) {
+				LOG_WARNING("(PROFILE SAVE) Allocator chunk table growth site not found exactly once, leaving the allocator unchanged" << std::endl);
+				return;
+			}
+
+			g_chunkGrowthResume = site + sizeof(kChunkGrowthHookBytes);
+			const MemUtil::PreparedPatchRequest request{ reinterpret_cast<LPVOID>(site),
+				MemUtil::PreparedPatchKind::Jump,
+				std::span<const unsigned char>(kChunkGrowthHookBytes, sizeof(kChunkGrowthHookBytes)),
+				0, reinterpret_cast<uintptr_t>(chunkGrowthHook), true };
+			g_chunkGrowthPatches.RequireThreadExclusion();
+			if (!g_chunkGrowthPatches.Prepare(std::span<const MemUtil::PreparedPatchRequest>(&request, 1))) {
+				g_chunkGrowthPatches.Report("(PROFILE SAVE) Allocator chunk table growth");
+				return;
+			}
+			g_nativeChunkGrowth = g_chunkGrowthPatches.NativeEntry(0);
+			const bool hooked = g_chunkGrowthPatches.Commit() == MemUtil::PatchResult::Installed;
+			g_chunkGrowthPatches.Report("(PROFILE SAVE) Allocator chunk table growth");
+			if (!hooked)
+				return;
+			g_chunkGrowthEnabled.store(true, std::memory_order_release);
+
+			LOG_INFO("(PROFILE SAVE) Allocator chunk tables grow geometrically (hook at 0x" << std::hex << site << std::dec << ")" << std::endl);
+		}
+
+		// ---- Allocator chunk scan ----
+
+		// efd::FixedSizeAllocator::FillCache (2022 0x0091FD00) refills a free-list cache. Once its current chunk is used up it scans
+		// every chunk for the lowest-addressed one with a free block, and only then adds a new chunk. A profile load frees almost
+		// nothing, so each new chunk costs a scan of all the full ones before it: O(chunks^2), about 15% of a big profile's parse.
+		// The hint remembers "every chunk is full" per allocator, keyed by the chunk count it expects after the new chunk is added,
+		// and is dropped whenever a full chunk gets a block back. A stale hint can only make the allocator add a chunk instead of
+		// reusing a freed block; it never hands out a used one. Both sites run under the allocator's own lock (this+0x2C).
+		struct AllocatorChunk {
+			uint8_t* data;
+			uint8_t firstFree;
+			uint8_t freeBlocks;
+			uint16_t padding;
+		};
+		static_assert(sizeof(AllocatorChunk) == 8);
+
+		constexpr size_t kAllocatorHintSlots = 512;
+		std::array<std::atomic<uint64_t>, kAllocatorHintSlots> g_allocatorFullHints{};
+		uintptr_t g_allocatorScanResume = 0, g_allocatorScanContinue = 0, g_allocatorDoDeallocate = 0;
+		std::atomic<bool> g_allocatorHintEnabled{ false };
+		MemUtil::PreparedPatchSet g_allocatorHintPatches;
+
+		bool AllocatorHintEnabled() noexcept {
+			return g_allocatorHintEnabled.load(std::memory_order_acquire);
+		}
+
+		std::atomic<uint64_t>& AllocatorHintSlot(const uint8_t* allocator) {
+			return g_allocatorFullHints[(reinterpret_cast<uintptr_t>(allocator) * 2654435761u >> 16) % kAllocatorHintSlots];
+		}
+
+		uint64_t AllocatorHint(const uint8_t* allocator, uint32_t chunkCount) {
+			return (static_cast<uint64_t>(chunkCount) << 32) | reinterpret_cast<uintptr_t>(allocator);
+		}
+
+		void __cdecl ScanAllocatorChunks(uint8_t* allocator) {
+			const uint32_t count = *reinterpret_cast<uint32_t*>(allocator + 0x18);
+			std::atomic<uint64_t>& slot = AllocatorHintSlot(allocator);
+
+			if (slot.load(std::memory_order_relaxed) == AllocatorHint(allocator, count)) {
+				slot.store(AllocatorHint(allocator, count + 1), std::memory_order_relaxed);
+				// this+0x20 is already null, so the game goes on to add a chunk, as its own scan would have.
+				return;
+			}
+
+			// The game's scan (0x0091FD32..0x0091FD4E): the lowest-addressed chunk that has a free block.
+			AllocatorChunk* chunks = *reinterpret_cast<AllocatorChunk**>(allocator + 0x14);
+			AllocatorChunk* best = nullptr;
+			for (uint32_t i = 0; i < count; ++i) {
+				if (chunks[i].freeBlocks && (!best || chunks[i].data < best->data))
+					best = &chunks[i];
+			}
+
+			*reinterpret_cast<AllocatorChunk**>(allocator + 0x20) = best;
+			if (!best)
+				slot.store(AllocatorHint(allocator, count + 1), std::memory_order_relaxed);
+		}
+
+		void __cdecl NoteAllocatorDeallocate(uint8_t* allocator) {
+			// this+0x24 is the chunk the block goes back to (FindContainingPage, set just before the call).
+			const AllocatorChunk* chunk = *reinterpret_cast<AllocatorChunk**>(allocator + 0x24);
+			if (chunk && chunk->freeBlocks != 0)
+				// It already had room, so no "all full" hint can cover it.
+				return;
+
+			std::atomic<uint64_t>& slot = AllocatorHintSlot(allocator);
+			uint64_t current = slot.load(std::memory_order_relaxed);
+			if (static_cast<uint32_t>(current) == static_cast<uint32_t>(reinterpret_cast<uintptr_t>(allocator)))
+				slot.compare_exchange_strong(current, 0, std::memory_order_relaxed);
+		}
+
+		void __declspec(naked) allocatorScanHook() {
+			__asm {
+				pushfd
+				pushad
+				call AllocatorHintEnabled
+				test al, al
+				jz native
+				popad
+				popfd
+				pushad
+				// The allocator
+				push esi
+				call ScanAllocatorChunks
+				add esp, 4
+				popad
+				// The replaced instruction; the game's new-chunk path expects the count in EDI
+				mov edi, dword ptr [esi + 0x18]
+				jmp dword ptr [g_allocatorScanResume]
+			native:
+				popad
+				popfd
+				mov edi, dword ptr [esi + 0x18]
+				cmp edi, edx
+				jbe nativeTaken
+				jmp dword ptr [g_allocatorScanContinue]
+			nativeTaken:
+				jmp dword ptr [g_allocatorScanResume]
+			}
+		}
+
+		void __declspec(naked) allocatorDeallocHook() {
+			__asm {
+				pushfd
+				pushad
+				call AllocatorHintEnabled
+				test al, al
+				jz native
+				popad
+				popfd
+				pushad
+				// The allocator
+				push esi
+				call NoteAllocatorDeallocate
+				add esp, 4
+				popad
+				jmp dword ptr [g_allocatorDoDeallocate]
+			native:
+				popad
+				popfd
+				jmp dword ptr [g_allocatorDoDeallocate]
+			}
+		}
+
+		// From FillCache's cache check through its scan loop to "found one?". The far jnz is relative, so it is masked.
+		constexpr uint8_t kAllocatorScanPattern[] = {
+			0x8B, 0x46, 0x20, 0x33, 0xD2, 0x3B, 0xC2, 0x74, 0x0C, 0x38, 0x50, 0x05, 0x0F, 0x85, 0x00, 0x00, 0x00, 0x00, 0x89, 0x56, 0x20,
+			0x8B, 0x7E, 0x18, 0x3B, 0xFA, 0x76, 0x21, 0x8B, 0x46, 0x14, 0x80, 0x78, 0x05, 0x00, 0x74, 0x10, 0x8B, 0x4E, 0x20, 0x85, 0xC9,
+			0x74, 0x06, 0x8B, 0x18, 0x3B, 0x19, 0x73, 0x03, 0x89, 0x46, 0x20, 0x42, 0x83, 0xC0, 0x08, 0x3B, 0xD7, 0x72, 0xE2, 0x83, 0x7E,
+			0x20, 0x00
+		};
+		constexpr char kAllocatorScanMask[] = "xxxxxxxxxxxxxx????xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx";
+		static_assert(sizeof(kAllocatorScanPattern) == sizeof(kAllocatorScanMask) - 1);
+		// mov edi,[esi+18]; cmp edi,edx; jbe
+		constexpr size_t kAllocatorScanHookOffset = 0x15;
+		// cmp dword ptr [esi+20],0
+		constexpr size_t kAllocatorScanResumeOffset = 0x3D;
+		constexpr uint8_t kAllocatorScanHookBytes[] = { 0x8B, 0x7E, 0x18, 0x3B, 0xFA, 0x76, 0x21 };
+
+		// DoDeallocate (2022 0x0091FB70) from its entry.
+		constexpr uint8_t kAllocatorDeallocPattern[] = {
+			0x8B, 0x4E, 0x24, 0x8A, 0x51, 0x04, 0x57, 0x8B, 0x7E, 0x0C, 0x88, 0x10, 0x2B, 0x01, 0x33, 0xD2, 0xF7, 0xF7, 0xFE, 0x41, 0x05,
+			0x88, 0x41, 0x04
+		};
+		constexpr char kAllocatorDeallocMask[] = "xxx???????xxxxxxxxxxxxxx";
+		static_assert(sizeof(kAllocatorDeallocPattern) == sizeof(kAllocatorDeallocMask) - 1);
+
+		void InitializeAllocatorScanHint() {
+			const uintptr_t scanSite = FindUniquePattern(kAllocatorScanPattern, kAllocatorScanMask);
+			const uintptr_t deallocSite = FindUniquePattern(kAllocatorDeallocPattern, kAllocatorDeallocMask);
+			if (!scanSite || !deallocSite) {
+				LOG_WARNING("(PROFILE SAVE) Allocator scan signatures not unique; hint disabled" << std::endl);
+				return;
+			}
+			std::array<uintptr_t, 3> calls{};
+			size_t count = 0;
+			const uintptr_t start = MemUtil::GetTextSectionAddress();
+			const size_t length = MemUtil::GetTextSectionLength();
+			for (size_t i = 0; i + 5 <= length; ++i) {
+				const auto* bytes = reinterpret_cast<const uint8_t*>(start + i);
+				if (bytes[0] != 0xE8)
+					continue;
+				int32_t relative;
+				memcpy(&relative, bytes + 1, sizeof(relative));
+				if (start + i + 5 + relative != deallocSite)
+					continue;
+				if (count == calls.size()) {
+					LOG_WARNING("(PROFILE SAVE) Too many allocator deallocate calls; hint disabled" << std::endl);
+					return;
+				}
+				calls[count++] = start + i;
+			}
+			if (count != calls.size()) {
+				LOG_WARNING("(PROFILE SAVE) Expected three allocator deallocate calls, found " << count << std::endl);
+				return;
+			}
+			g_allocatorScanResume = scanSite + kAllocatorScanResumeOffset;
+			g_allocatorScanContinue = scanSite + kAllocatorScanHookOffset + sizeof(kAllocatorScanHookBytes);
+			g_allocatorDoDeallocate = deallocSite;
+			std::array<MemUtil::PreparedPatchRequest, 4> requests{};
+			requests[0] = { reinterpret_cast<LPVOID>(scanSite + kAllocatorScanHookOffset),
+				MemUtil::PreparedPatchKind::Jump,
+				std::span<const unsigned char>(kAllocatorScanHookBytes, sizeof(kAllocatorScanHookBytes)),
+				0, reinterpret_cast<uintptr_t>(allocatorScanHook), false };
+			for (size_t i = 0; i < calls.size(); ++i) {
+				requests[i + 1] = { reinterpret_cast<LPVOID>(calls[i]), MemUtil::PreparedPatchKind::Call,
+					{}, deallocSite, reinterpret_cast<uintptr_t>(allocatorDeallocHook), false };
+			}
+			g_allocatorHintPatches.RequireThreadExclusion();
+			if (!g_allocatorHintPatches.Prepare(requests)) {
+				g_allocatorHintPatches.Report("(PROFILE SAVE) Allocator chunk scan hint");
+				return;
+			}
+			const bool hooked = g_allocatorHintPatches.Commit() == MemUtil::PatchResult::Installed;
+			g_allocatorHintPatches.Report("(PROFILE SAVE) Allocator chunk scan hint");
+			if (!hooked)
+				return;
+			g_allocatorHintEnabled.store(true, std::memory_order_release);
+			LOG_INFO("(PROFILE SAVE) Allocator chunk scan hint installed: scan 0x" << std::hex
+				<< scanSite + kAllocatorScanHookOffset << ", deallocate 0x" << deallocSite << ", callers 0x"
+				<< calls[0] << ", 0x" << calls[1] << ", 0x" << calls[2] << std::dec << std::endl);
+		}
 
 		// ---- Loading ----
 
@@ -601,13 +967,39 @@ namespace ProfileSaveStreaming {
 			Parsing,	// The JSON is being parsed on parseThread.
 		};
 
+		constexpr ULONGLONG kSlowLoadWarningMs = 30'000;
+
 		LoadState loadState = LoadState::Idle;
+		int loadIndex = -1;
 		HANDLE parseThread = nullptr;
+		// Borrowed from the engine profile document until parseThread signals.
 		const char* parseText = nullptr;
 		void* parsedRoot = nullptr;
 		ULONGLONG loadStartTime = 0, parseStartTime = 0, parseEndTime = 0;
+		bool g_readSlowWarningLogged = false, g_parseSlowWarningLogged = false;
 		tJsonParse origParse = nullptr;
 		tSaveCall origSave = nullptr;
+		std::atomic<bool> g_loadGroupEnabled{ false };
+		std::atomic<Framework::ProfilePatchPolicy::OperationMode> g_loadMode{ Framework::ProfilePatchPolicy::OperationMode::Inactive };
+		void* g_nativeLoadTick = nullptr;
+		MemUtil::PreparedPatchSet g_loadGroupPatches;
+
+		bool LoadGroupEnabled() noexcept {
+			return g_loadGroupEnabled.load(std::memory_order_acquire);
+		}
+
+		bool LoadModeEnabled() noexcept {
+			using Framework::ProfilePatchPolicy::CaptureOperationMode;
+			using Framework::ProfilePatchPolicy::OperationMode;
+
+			// The native path runs to the function epilogue; the replacement holds its mode across multiple ticks.
+			OperationMode mode = g_loadMode.load(std::memory_order_acquire);
+			if (loadState == LoadState::Idle) {
+				mode = CaptureOperationMode(LoadGroupEnabled());
+				g_loadMode.store(mode, std::memory_order_release);
+			}
+			return mode == OperationMode::Replacement;
+		}
 
 		typedef void* (*tGetAllocatorOwner)();
 		typedef void(__fastcall* tAllocatorCall)(void* allocator, void* edx);
@@ -625,6 +1017,7 @@ namespace ProfileSaveStreaming {
 			return allocator;
 		}
 
+
 		DWORD WINAPI ParseProfile(LPVOID) {
 			AllocatorPerThread(slotAllocatorPerThreadInit);
 
@@ -635,6 +1028,16 @@ namespace ProfileSaveStreaming {
 
 			AllocatorPerThread(slotAllocatorPerThreadShutdown); // Hands the cached blocks back to the pools.
 			return 0;
+		}
+
+		void WarnIfLoadIsSlow(const char* stage, ULONGLONG startTime, bool& alreadyLogged) {
+			const ULONGLONG elapsed = GetTickCount64() - startTime;
+			if (alreadyLogged || elapsed < kSlowLoadWarningMs)
+				return;
+
+			alreadyLogged = true;
+			LOG_WARNING("(PROFILE SAVE) Profile " << stage << " is still running after " << elapsed / 1000.0
+				<< "s; keeping its input alive and continuing to wait" << std::endl);
 		}
 
 		/// <summary>
@@ -671,28 +1074,35 @@ namespace ProfileSaveStreaming {
 		void __stdcall LoadTick(uint8_t* profileService) {
 			void* adapter = *reinterpret_cast<void**>(Offsets::ptr_profileAdapter.Get());
 			void** vtable = VTable(adapter);
-			const int index = *reinterpret_cast<int*>(profileService + 0x5C);
 
 			if (loadState == LoadState::Idle) {
+				loadIndex = *reinterpret_cast<int*>(profileService + 0x5C);
 				loadStartTime = GetTickCount64();
-				reinterpret_cast<tProfileCall>(vtable[slotLoadStart])(adapter, nullptr, index);
+				g_readSlowWarningLogged = false;
+				g_parseSlowWarningLogged = false;
+				// Stays on the game thread: load start also empties the live profile database (2022 0x008971C0).
+				reinterpret_cast<tProfileCall>(vtable[slotLoadStart])(adapter, nullptr, loadIndex);
 				loadState = LoadState::Reading;
 			}
 
 			if (loadState == LoadState::Reading) {
-				if (!reinterpret_cast<tProfileReady>(vtable[slotLoadReady])(adapter, nullptr, index))
+				if (!reinterpret_cast<tProfileReady>(vtable[slotLoadReady])(adapter, nullptr, loadIndex)) {
+					WarnIfLoadIsSlow("file read and decompression", loadStartTime, g_readSlowWarningLogged);
 					return;
+				}
 
-				if (StartParse(index)) {
+				if (StartParse(loadIndex)) {
 					loadState = LoadState::Parsing;
 					return;
 				}
 			}
 
 			if (loadState == LoadState::Parsing) {
-				if (WaitForSingleObject(parseThread, 0) != WAIT_OBJECT_0)
+				if (WaitForSingleObject(parseThread, 0) != WAIT_OBJECT_0) {
+					WarnIfLoadIsSlow("JSON parse", parseStartTime, g_parseSlowWarningLogged);
 					return;
-				SamplingProfiler::Stop("profile_parse");
+				}
+				SamplingProfiler::Stop();
 				CloseHandle(parseThread);
 				parseThread = nullptr;
 			}
@@ -700,7 +1110,7 @@ namespace ProfileSaveStreaming {
 				parseStartTime = GetTickCount64();
 			parseEndTime = GetTickCount64();
 
-			reinterpret_cast<tProfileCall>(vtable[slotLoadFinish])(adapter, nullptr, index);
+			reinterpret_cast<tProfileCall>(vtable[slotLoadFinish])(adapter, nullptr, loadIndex);
 
 			if (parsedRoot) { // Finish didn't take it (it only deserializes a good read).
 				Release(parsedRoot);
@@ -708,19 +1118,26 @@ namespace ProfileSaveStreaming {
 			}
 			parseText = nullptr;
 
-			*reinterpret_cast<int*>(profileService + 0x6C) = reinterpret_cast<tProfileResult>(vtable[slotLoadResult])(adapter, nullptr, index);
+			*reinterpret_cast<int*>(profileService + 0x6C) = reinterpret_cast<tProfileResult>(vtable[slotLoadResult])(adapter, nullptr, loadIndex);
 			profileService[0x68] = 0;
 			loadState = LoadState::Idle;
+			loadIndex = -1;
+			g_loadMode.store(Framework::ProfilePatchPolicy::OperationMode::Inactive, std::memory_order_release);
 
 			const ULONGLONG now = GetTickCount64();
 			LOG_INFO("(PROFILE SAVE) Loaded profile in " << (now - loadStartTime) / 1000.0 << "s (read " << (parseStartTime - loadStartTime) / 1000.0
-				<< "s, parse " << (parseEndTime - parseStartTime) / 1000.0 << "s, finish " << (now - parseEndTime) / 1000.0 << "s)" << std::endl);
+				<< "s, parse " << (parseEndTime - parseStartTime) / 1000.0
+				<< "s, finish " << (now - parseEndTime) / 1000.0 << "s)" << std::endl);
 		}
 
 		/// <summary>
 		/// The game's profile parse call. Hand over what ParseProfile already parsed.
 		/// </summary>
 		void __cdecl Parse(void** out, int flags, const char** cursor) {
+			if (g_loadMode.load(std::memory_order_acquire) != Framework::ProfilePatchPolicy::OperationMode::Replacement) {
+				origParse(out, flags, cursor);
+				return;
+			}
 			if (parsedRoot && *cursor == parseText) {
 				*out = parsedRoot;
 				parsedRoot = nullptr;
@@ -750,6 +1167,7 @@ namespace ProfileSaveStreaming {
 				return;
 			}
 			save = SaveState{};
+			save.mode.Begin(SaveGroupEnabled());
 
 			const ULONGLONG start = GetTickCount64();
 			SamplingProfiler::Start(GetCurrentThreadId(), "profile_save");
@@ -757,7 +1175,7 @@ namespace ProfileSaveStreaming {
 				const ProfileBackups::SaveGuard backupGuard;
 				origSave(profileSave, nullptr);
 			}
-			SamplingProfiler::Stop("profile_save");
+			SamplingProfiler::Stop();
 
 			// The commit step can return before the writer runs (no Steam account, etc.), so whatever is left is dropped here.
 			for (Section& section : save.sections)
@@ -770,6 +1188,13 @@ namespace ProfileSaveStreaming {
 
 		void __declspec(naked) loadTickHook() {
 			__asm {
+				pushfd
+				pushad
+				call LoadModeEnabled
+				test al, al
+				jz native
+				popad
+				popfd
 				pushad
 				push ebx						// The profile service
 				call LoadTick
@@ -777,6 +1202,10 @@ namespace ProfileSaveStreaming {
 				popad
 				push offset Offsets::ptr_profileLoadTickJmpBck // End of the tick
 				jmp MemUtil::JumpToVersioned
+			native:
+				popad
+				popfd
+				jmp dword ptr [g_nativeLoadTick]
 			}
 		}
 
@@ -936,22 +1365,28 @@ namespace ProfileSaveStreaming {
 
 		void InitializePlaynextTrim() {
 			// The replacement has the same cdecl signature, so the hook just jumps to it.
-			if (MemUtil::PlaceHook(Offsets::func_playnextTrim, TrimPlaynext, 6)) {
-				FlushInstructionCache(GetCurrentProcess(), (void*)Offsets::func_playnextTrim.Get(), 6);
+			const auto request = MemUtil::JumpRequest(Offsets::func_playnextTrim.Get(), expectedPlaynextTrim, &TrimPlaynext);
+			if (ApplySinglePatch(request, "(PROFILE SAVE) Playnext trim")) {
 				LOG_INFO("(PROFILE SAVE) Replaced the PlaynextStats trim" << std::endl);
 			}
-			else
+			else {
 				LOG_ERROR("(PROFILE SAVE) Failed to replace the PlaynextStats trim" << std::endl);
+			}
 		}
 
 		/// <summary>
 		/// SaveWrapper: the load's save guard, and the owner of each streamed save. Both of the groups below need it.
 		/// </summary>
 		bool InitializeSaveWrapper() {
-			origSave = reinterpret_cast<tSaveCall>(CallTarget(Offsets::ptr_profileSaveCall));
-			PatchGroup patches;
-			if (!patches.Redirect(Offsets::ptr_profileSaveCall, SaveWrapper)) {
-				patches.Undo();
+			const uintptr_t expectedTarget = ExpectedCallTarget(Offsets::ptr_profileSaveCall, 0x007CD730, 0x007CD7D0, 0x003CE330, 0x003CE3D0);
+			if (!expectedTarget) {
+				LOG_ERROR("(PROFILE SAVE) Profile save call did not match the reviewed E8 target, leaving profile load and save unchanged" << std::endl);
+				return false;
+			}
+
+			origSave = reinterpret_cast<tSaveCall>(expectedTarget);
+			const auto request = MemUtil::CallRequest(Offsets::ptr_profileSaveCall.Get(), expectedTarget, &SaveWrapper);
+			if (!ApplySinglePatch(request, "(PROFILE SAVE) Profile save call")) {
 				LOG_ERROR("(PROFILE SAVE) Failed to hook profile saves, not streaming saves or loading profiles in the background" << std::endl);
 				return false;
 			}
@@ -969,42 +1404,73 @@ namespace ProfileSaveStreaming {
 				return;
 			}
 
-			origCompressBound = reinterpret_cast<tCompressBound>(CallTarget(Offsets::ptr_profileSaveCompressBoundCall));
-			origCompress2 = reinterpret_cast<tCompress2>(CallTarget(Offsets::ptr_profileSaveCompress2Call));
+			const uintptr_t expectedBoundTarget = ExpectedCallTarget(Offsets::ptr_profileSaveCompressBoundCall, 0x007CE0F7, 0x00E31830, 0x003CEC87, 0x00A308E0);
+			const uintptr_t expectedCompressTarget = ExpectedCallTarget(Offsets::ptr_profileSaveCompress2Call, 0x007CE147, 0x00E31790, 0x003CECD7, 0x00A30840);
 
-			// All or nothing: the clone hook without the others would save an empty profile.
-			PatchGroup patches;
-			if (!patches.Redirect(Offsets::ptr_profileSaveCompressBoundCall, CompressBound)
-				|| !patches.Redirect(Offsets::ptr_profileSaveCompress2Call, Compress2)
-				|| !patches.Hook(Offsets::ptr_profileSavePrintRoot, printRootHook, 5)
-				|| !patches.Hook(Offsets::ptr_profileSaveCloneSection, cloneSectionHook, 5)) {
-				patches.Undo();
-				LOG_ERROR("(PROFILE SAVE) Failed to hook the profile save, not streaming profile saves" << std::endl);
+			origCompressBound = reinterpret_cast<tCompressBound>(expectedBoundTarget);
+			origCompress2 = reinterpret_cast<tCompress2>(expectedCompressTarget);
+			const std::array<MemUtil::PreparedPatchRequest, 4> requests = {{
+				{ reinterpret_cast<LPVOID>(Offsets::ptr_profileSaveCompressBoundCall.Get()), MemUtil::PreparedPatchKind::Call,
+					{}, expectedBoundTarget, reinterpret_cast<uintptr_t>(CompressBound), true },
+				{ reinterpret_cast<LPVOID>(Offsets::ptr_profileSaveCompress2Call.Get()), MemUtil::PreparedPatchKind::Call,
+					{}, expectedCompressTarget, reinterpret_cast<uintptr_t>(Compress2), true },
+				{ reinterpret_cast<LPVOID>(Offsets::ptr_profileSavePrintRoot.Get()), MemUtil::PreparedPatchKind::Jump,
+					std::span<const unsigned char>(expectedPrintRoot, sizeof(expectedPrintRoot)), 0,
+					reinterpret_cast<uintptr_t>(printRootHook), true },
+				{ reinterpret_cast<LPVOID>(Offsets::ptr_profileSaveCloneSection.Get()), MemUtil::PreparedPatchKind::Jump,
+					std::span<const unsigned char>(expectedCloneSection, sizeof(expectedCloneSection)), 0,
+					reinterpret_cast<uintptr_t>(cloneSectionHook), true }
+			}};
+			if (!g_saveGroupPatches.Prepare(requests)) {
+				g_saveGroupPatches.Report("(PROFILE SAVE) Streaming save group");
 				return;
 			}
+			g_nativePrintRoot = g_saveGroupPatches.NativeEntry(2);
+			g_nativeCloneSection = g_saveGroupPatches.NativeEntry(3);
+			const bool hooked = g_saveGroupPatches.Commit() == MemUtil::PatchResult::Installed;
+			g_saveGroupPatches.Report("(PROFILE SAVE) Streaming save group");
+			if (!hooked)
+				return;
+			g_saveGroupEnabled.store(true, std::memory_order_release);
 
 			LOG_INFO("(PROFILE SAVE) Streaming profile saves" << std::endl);
 		}
 
-		void InitializeLoading() {
-			origParse = reinterpret_cast<tJsonParse>(CallTarget(Offsets::ptr_profileParseCall));
+		bool InitializeLoading() {
+			const uintptr_t expectedTarget = ExpectedCallTarget(Offsets::ptr_profileParseCall, 0x00896CDC, 0x00889010, 0x0049681C, 0x00488A90);
 
-			// The parse redirect only hands over what the tick parsed, and the tick needs it to use that parse.
-			PatchGroup patches;
-			if (!patches.Redirect(Offsets::ptr_profileParseCall, Parse)
-				|| !patches.Hook(Offsets::ptr_profileLoadTick, loadTickHook, 7)) {
-				patches.Undo();
-				LOG_ERROR("(PROFILE SAVE) Failed to hook the profile load, loading profiles on the main thread" << std::endl);
-				return;
+			origParse = reinterpret_cast<tJsonParse>(expectedTarget);
+			std::array<uint8_t, sizeof(expectedLoadTick)> expectedTick{};
+			if (!ExpectedLoadTickBytes(expectedTick)) {
+				LOG_WARNING("(PROFILE SAVE) Profile load tick site was not a supported build, leaving background loading off" << std::endl);
+				return false;
 			}
+			const std::array<MemUtil::PreparedPatchRequest, 2> requests = {{
+				{ reinterpret_cast<LPVOID>(Offsets::ptr_profileParseCall.Get()), MemUtil::PreparedPatchKind::Call,
+					{}, expectedTarget, reinterpret_cast<uintptr_t>(Parse), true },
+				{ reinterpret_cast<LPVOID>(Offsets::ptr_profileLoadTick.Get()), MemUtil::PreparedPatchKind::Jump,
+					std::span<const unsigned char>(expectedTick), 0,
+					reinterpret_cast<uintptr_t>(loadTickHook), true }
+			}};
+			if (!g_loadGroupPatches.Prepare(requests)) {
+				g_loadGroupPatches.Report("(PROFILE SAVE) Background load group");
+				return false;
+			}
+			g_nativeLoadTick = g_loadGroupPatches.NativeEntry(1);
+			const bool hooked = g_loadGroupPatches.Commit() == MemUtil::PatchResult::Installed;
+			g_loadGroupPatches.Report("(PROFILE SAVE) Background load group");
+			if (!hooked)
+				return false;
+			g_loadGroupEnabled.store(true, std::memory_order_release);
 
 			LOG_INFO("(PROFILE SAVE) Loading profiles in the background" << std::endl);
+			return true;
 		}
 
 		void InitializeClearDocument() {
-			PatchGroup patches;
-			if (!patches.Hook(Offsets::ptr_profileLoadClearDocument, loadClearDocumentHook, 6)) {
-				patches.Undo();
+			const auto request = MemUtil::JumpRequest(Offsets::ptr_profileLoadClearDocument.Get(), expectedClearDocument,
+				&loadClearDocumentHook);
+			if (!ApplySinglePatch(request, "(PROFILE SAVE) Profile document clear")) {
 				LOG_ERROR("(PROFILE SAVE) Failed to free the loaded profile text" << std::endl);
 			}
 		}
@@ -1035,7 +1501,15 @@ namespace ProfileSaveStreaming {
 	/// </summary>
 	void Initialize() {
 		if (!Settings::IsOn(Settings::Setting::FastProfileLoadAndSave)) {
-			LOG_INFO("(PROFILE SAVE) Fast profile load and save is off" << std::endl);
+			// Reread the file so a misread setting can be told apart from one that is really off.
+			CSimpleIniA reader;
+			const bool iniLoaded = reader.LoadFile(RSModsIniPath().c_str()) >= 0;
+			const char* rawValue = iniLoaded ? reader.GetValue("Toggle Switches", "FastProfileLoadAndSave", nullptr) : nullptr;
+			const std::string fileText = !iniLoaded ? "<not loaded>" : !rawValue ? "<missing>" : !*rawValue ? "<empty>"
+				: "\"" + std::string(rawValue) + "\"";
+			LOG_INFO("(PROFILE SAVE) Fast profile load and save is off (setting \""
+				<< Settings::ReturnSettingValue(Settings::Setting::FastProfileLoadAndSave) << "\"; RSMods.ini "
+				<< (iniLoaded ? "loaded" : "not loaded") << ", FastProfileLoadAndSave " << fileText << ")" << std::endl);
 			return;
 		}
 		if (!Settings::IsOn(Settings::Setting::BackupProfile)) {
@@ -1047,16 +1521,18 @@ namespace ProfileSaveStreaming {
 			return;
 		}
 
-		// The read and decompress before the parse still happen on the main thread and can take a few seconds on a big profile.
-		// Without this, Windows swaps the window for a "Not Responding" ghost (and offers to close the game) while they run.
+		// The read and decompress before the parse still run on the main thread and can take seconds on a big profile;
+		// keep Windows from swapping the window for a "Not Responding" ghost meanwhile.
 		DisableProcessWindowsGhosting();
 
-		JsonNumberHash::Install();
+		const bool numberHashHooked = JsonNumberHash::Install();
+		InitializeChunkTableGrowth();
+		InitializeAllocatorScanHint();
 		InitializePlaynextTrim();
-		InitializeClearDocument();
 		if (InitializeSaveWrapper()) {
 			InitializeSaving();
-			InitializeLoading();
+			if (numberHashHooked && InitializeLoading())
+				InitializeClearDocument();
 		}
 	}
 }

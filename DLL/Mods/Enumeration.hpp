@@ -5,5 +5,6 @@ namespace Enumeration {
 	int GetCurrentDLCCount();
 	int GetFileCount(std::filesystem::path path);
 	void HookEnumerationService();
-	inline std::uint8_t* rsSteamServiceFlagsPtr = nullptr; // DLC service + 0x04: [0] = scan request, [1] = enabled.
+	// DLC service +0x04 request byte, +0x05 enabled byte.
+	inline std::uint8_t* rsSteamServiceFlagsPtr = nullptr;
 };

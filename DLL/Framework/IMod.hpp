@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "GamePhase.hpp"
+#include "SettingsSchema.hpp"
 
 // Keeps a mod's internal framework identity equal to its concrete class name.
 // The assertion catches copying the macro from another class without updating its argument.
@@ -29,12 +30,17 @@ namespace Framework {
 		// Must be cheap and side-effect free.
 		virtual bool IsEnabled(const ModContext&) const { return true; }
 
+		// Declarative configuration schema owned by this mod.
+		virtual SettingDefs Settings() const { return {}; }
+
 		// Losing any claimed resource suppresses the mod.
 		virtual std::vector<std::string_view> ClaimsExclusive() const { return {}; }
 		// Higher wins; ties favor the lexicographically smaller Id().
 		virtual int Priority() const { return 0; }
 
 		virtual void OnInitialize(ModContext&)      {} // Host services are ready; bind commands (ctx.Commands()) and do one-time setup here.
+		// On MainThread when the game window closes. The close waits up to 10 s for every mod's OnShutdown to return,
+		// so finish files here; past that the game exits anyway.
 		virtual void OnShutdown(ModContext&)        {}
 
 		virtual void OnSettingsChanged(ModContext&) {} // Applied AND delivered on MainThread.

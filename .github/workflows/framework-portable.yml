@@ -1,0 +1,58 @@
+# The mod framework has to keep building without MSVC or Windows, for hosts other than the DLL.
+# The Windows build covers MSVC; this covers the rest.
+name: Framework (portable)
+
+on:
+  push:
+    branches: [develop, avalonia-consolidated]
+    paths:
+      - DLL/Framework/**
+      - DLL/Log.hpp
+      - DLL/Lib/Json/**
+      - '**/mods.manifest.json'
+      - DLL/Mods/Metronome*
+      - Deps/googletest/**
+      - .github/workflows/framework-portable.yml
+  pull_request:
+    paths:
+      - DLL/Framework/**
+      - DLL/Log.hpp
+      - DLL/Lib/Json/**
+      - '**/mods.manifest.json'
+      - DLL/Mods/Metronome*
+      - Deps/googletest/**
+      - .github/workflows/framework-portable.yml
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or PR supersedes the run in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Memory bugs can pass by luck on one platform and fail on another
+          - os: ubuntu-24.04
+            cxx: g++
+            cxxflags: -g -fsanitize=address,undefined -fno-sanitize-recover=undefined
+          - os: macos-15
+            cxx: clang++
+            # This Xcode's libc++ still ships std::stop_token as experimental.
+            cxxflags: -fexperimental-library
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      # .gitignore keeps a host's manifest out, unless it's force-added. A second copy would drift from the Windows one.
+      - name: Only the root manifest is tracked
+        run: test "$(git ls-files -- ':(glob)**/mods.manifest.json')" = mods.manifest.json
+      - name: Build and run the framework tests
+        env:
+          CXX: ${{ matrix.cxx }}
+          CXXFLAGS: ${{ matrix.cxxflags }}
+        run: sh DLL/Framework/Tests/BuildAndRun.sh

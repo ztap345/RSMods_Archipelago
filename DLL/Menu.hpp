@@ -1,18 +1,15 @@
 #pragma once
+
+#include <atomic>
+#include <d3d9.h>
+#include <windows.h>
+
 namespace Menu
 {
 	inline bool ImGuiInit = false;
-	inline bool menuEnabled = false; // Do we show the user the ImGUI settings menu?
-	inline bool enableColorBlindCheckboxGUI = false; // Do we allow the user to change Colorblind mode in the imGUI menu?
+	inline std::atomic<bool> menuEnabled = false; // Do we show the user the ImGUI settings menu? Toggled on MainThread, read by the window and render threads.
 
 	void Init(IDirect3DDevice9* pDevice, LONG_PTR WndProc);
-	void AddMidiMenu();
-	void AddMicrophonesMenu();
-	void AddVoicelinesMenu();
-	void AddCalibrationMenu();
-	bool IsOverlayCall();
-	void UpdateStringTextures(IDirect3DDevice9* pDevice);
 	void RenderImGuiMenu();
-	void CreateTextures(IDirect3DDevice9* pDevice);
-};
-
+	bool IsOverlayCall();
+}

@@ -1,5 +1,19 @@
 #include "../stdafx.h"
 #include "AudioDevices.hpp"
+#include "../SitePatchGroup.hpp"
+#include "../Utf8.hpp"
+#include "../VersioningStruct.h"
+
+namespace {
+	using namespace Framework::InstructionPatch;
+	using namespace SitePatch;
+	// Sample-rate patches are installed from MainThread and stay owned for the process lifetime.
+	std::vector<std::unique_ptr<PatchedSiteGroup>> retainedSiteGroups;
+
+	// Resolved once before installing the hooks; read-only on the audio/render path.
+	std::uintptr_t sampleRateRequirementContinuation = 0;
+	std::uintptr_t sampleRateDivZeroContinuation = 0;
+}
 
 /// <summary>
 /// Setup active microphones map with all the available microphones and their respective IDs.
@@ -84,10 +98,7 @@ void AudioDevices::SetupMicrophones() {
 		selectedMicrophone->GetId(&microphoneId);
 
 		// Get the UTF8 name of the microphone as the .pszVal does not return the right name, and we cannot work with ::wstrings.
-		std::wstring utf16MicrophoneName = std::wstring(microphoneName.pwszVal);
-		int sizeNeeded = WideCharToMultiByte(CP_UTF8, 0, &utf16MicrophoneName[0], utf16MicrophoneName.size(), NULL, 0, NULL, NULL);
-		std::string utf8MicrophoneName(sizeNeeded, 0);
-		WideCharToMultiByte(CP_UTF8, 0, &utf16MicrophoneName[0], utf16MicrophoneName.size(), &utf8MicrophoneName[0], sizeNeeded, NULL, NULL);
+		const std::string utf8MicrophoneName = ToUtf8(microphoneName.pwszVal);
 
 		// Add the UTF8 name and the Device ID to the list of microphones that are ready to use.
 		activeMicrophones.insert(std::pair<std::string, LPWSTR>(utf8MicrophoneName, microphoneId));
@@ -255,26 +266,26 @@ int AudioDevices::GetMicrophoneVolume(std::string microphoneName) {
 /// </summary>
 void __declspec(naked) hook_changeSampleRate() {
 	__asm {
-		mov EAX, AudioDevices::output_SampleRate					// Move user-provided sample rate into EAX
-		test ESP, ESP												// ZF = 0 so the game's jnz right after keeps our rate instead of loading 24000
-
-		push offset Offsets::ptr_sampleRateRequirementAudioOutput_JmpBck
-		jmp MemUtil::JumpToVersioned
+		mov EAX, AudioDevices::output_SampleRate
+		test ESP, ESP
+		jmp dword ptr [sampleRateRequirementContinuation]
 	}
 }
 
 /// <summary>
 /// Fixes a divide by zero crash when using a sample rate above 48000Hz / 48kHz.
+/// Clamps only a zero divisor to 1 and replays the original div ebx; shr esi, 16.
 /// </summary>
 void __declspec(naked) hook_sampleRate_FixDivZeroCrash() {
 	__asm {
-		// There is a div EBX that we are replacing, but EBX is always 1 (unless the sample rate is above 48kHz) so we just remove it to place this hook.
+		test ebx, ebx
+		jnz divisorReady
+		mov ebx, 1
 
-		mov EBX, 0x1									// Move 1 into the EBX register. This prevents the divide by 0 crash when using a sample rate above 48kHz.
-		shr esi, 0x10									// Replace the original code we overwrote.
-
-		push offset Offsets::ptr_sampleRateDivZeroCrash_JmpBck
-		jmp MemUtil::JumpToVersioned
+	divisorReady:
+		div ebx
+		shr esi, 0x10
+		jmp dword ptr [sampleRateDivZeroContinuation]
 	}
 }
 
@@ -283,6 +294,31 @@ void __declspec(naked) hook_sampleRate_FixDivZeroCrash() {
 /// Must be run on boot. Has no effect when run after the audio engine has initialized.
 /// </summary>
 void AudioDevices::ChangeOutputSampleRate() {
-	MemUtil::PlaceHook(Offsets::ptr_sampleRateRequirementAudioOutput, hook_changeSampleRate, 5);
-	MemUtil::PlaceHook(Offsets::ptr_sampleRateDivZeroCrash, hook_sampleRate_FixDivZeroCrash, 5);
+	const auto requirementAddress = Offsets::ptr_sampleRateRequirementAudioOutput.GetValue();
+	const auto requirementContinuation = Offsets::ptr_sampleRateRequirementAudioOutput_JmpBck.GetValue();
+	const auto divideAddress = Offsets::ptr_sampleRateDivZeroCrash.GetValue();
+	const auto divideContinuation = Offsets::ptr_sampleRateDivZeroCrash_JmpBck.GetValue();
+
+	std::array<std::uint8_t, 5> requirementJump{};
+	std::array<std::uint8_t, 5> divideJump{};
+	const bool continuationsValid = requirementContinuation != 0 && divideContinuation != 0;
+	const bool jumpsBuilt = continuationsValid
+		&& BuildRelativeJump(requirementAddress, reinterpret_cast<std::uintptr_t>(&hook_changeSampleRate), requirementJump)
+		&& BuildRelativeJump(divideAddress, reinterpret_cast<std::uintptr_t>(&hook_sampleRate_FixDivZeroCrash), divideJump);
+	if (!jumpsBuilt) {
+		SitePatch::LogUnavailable("AUDIO DEVICES", "Output sample-rate hooks", "sample-rate hook address");
+		return;
+	}
+
+	sampleRateRequirementContinuation = requirementContinuation;
+	sampleRateDivZeroContinuation = divideContinuation;
+
+	const auto requirements = MakeSite("sample-rate requirement", requirementAddress,
+		VersionedPattern<5>{ ExactPattern(MakeBytes(0xB8, 0x80, 0xBB, 0x00, 0x00)),
+			ExactPattern(MakeBytes(0xB8, 0x80, 0xBB, 0x00, 0x00)) }, requirementJump);
+	const auto divide = MakeSite("sample-rate divide guard", divideAddress,
+		VersionedPattern<5>{ ExactPattern(MakeBytes(0xF7, 0xF3, 0xC1, 0xEE, 0x10)),
+			ExactPattern(MakeBytes(0xF7, 0xF3, 0xC1, 0xEE, 0x10)) }, divideJump);
+	SitePatch::InstallRetained(retainedSiteGroups, "AUDIO DEVICES", "Output sample-rate hooks",
+		CaptureSites(ReadSite, requirements, divide));
 }

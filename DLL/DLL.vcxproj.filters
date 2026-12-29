@@ -36,6 +36,9 @@
     <Filter Include="Libs">
       <UniqueIdentifier>{6987efde-b923-4637-af53-2105f5971db0}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Game Reads">
+      <UniqueIdentifier>{0f6efe89-73e3-45d8-be93-20f2d3f45ece}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Main Headers">
       <UniqueIdentifier>{93995380-89BD-4b04-88EB-625FBE52EBFB}</UniqueIdentifier>
       <Extensions>h;hh;hpp;hxx;hm;inl;inc;xsd</Extensions>
@@ -67,8 +70,50 @@
     <Filter Include="Main Headers\Structs">
       <UniqueIdentifier>{c933318d-bc01-4c38-adc2-0ccdeb45535d}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Framework\Headers">
+      <UniqueIdentifier>{fa6ed996-22c5-4303-a764-fa6205ae892a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="D3D\Headers">
+      <UniqueIdentifier>{f05ece22-f2cc-4201-a7d4-73b135062403}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Mods\GameplayTelemetryMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\GameplayTelemetryEvents.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\GameplayTelemetryBridge.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\AnchorPassSpeedup.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\PhraseBanner.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\ChartPrepSpeedup.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\LyricsRenderSpeedup.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\SongSearchHooks.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\UltrawideRRDim.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\UltrawideMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\ProfileSaveStreaming.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\ProfileBackups.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
     <ClCompile Include="dllmain.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -81,7 +126,105 @@
     <ClCompile Include="Offsets.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="Scrapped.hpp">
+      <Filter>Main Headers</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\AllowAudioInBackgroundMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\AlternativeSampleRateMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\AudioDevices.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\BugPrevention.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\CalibrationMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\CollectColors.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\CustomHighwayColorsMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\CustomSongTitles.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
     <ClCompile Include="Mods\Enumeration.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\EnumerationMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\NativeBegin.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\BootLoft.cpp" />
+    <ClCompile Include="Mods\TitleFade.cpp" />
+    <ClCompile Include="Mods\MissingFileLog.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\BootIntro.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\ProfileAutoLoadMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\UplayLoginMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\AssetLoadDrain.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\DxvkFrameBudget.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\UltrafastLoadMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\LazyVfs.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\JsonNumberHash.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\EnumerationPreparation.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\EnumerationEnvironment.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\EnumerationDrain.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\CacheStore.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\EnumerationCache.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\ExtendedRangeMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\ExtendedRangeMode.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\ExtraSongLists.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\FretlessMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\UpdateNoticeMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\GameNotification.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\GreenScreenWallMod.cpp">
       <Filter>Mods</Filter>
     </ClCompile>
     <ClCompile Include="Mods\GuitarSkeletons.cpp">
@@ -90,22 +233,205 @@
     <ClCompile Include="Mods\GuitarSpeak.cpp">
       <Filter>Mods</Filter>
     </ClCompile>
-    <ClCompile Include="Mods\CustomSongTitles.cpp">
+    <ClCompile Include="Mods\GuitarSpeakMod.cpp">
       <Filter>Mods</Filter>
     </ClCompile>
-    <ClCompile Include="Mods\ExtraSongLists.cpp">
+    <ClCompile Include="Mods\LaunchOnExternalMonitor.cpp">
       <Filter>Mods</Filter>
     </ClCompile>
-    <ClCompile Include="Mods\CollectColors.cpp">
+    <ClCompile Include="Mods\Loft.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\LoftMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\MicrophoneVolumeOverrideMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\Midi.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\MidiMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\NonStopPlayTimerMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\RainbowNotesMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\RemoveFingerprintsMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\RemoveHeadstockMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\RemoveInlaysMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\RemoveLaneMarkersMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\RemoveLyricsMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\SettingsMenuMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\RemoveSkylineMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\RiffRepeater.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\RiffRepeaterMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\ScreenShotScoresMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\ShowCurrentNoteMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\ShowSongTimerMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\FpsCounterMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\SongAccuracyMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\SongPreviewsMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\TrueTuning.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\TwitchMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\TwoRTCBypassMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\MultiplayerInputModeMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\VoiceOverControl.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\VoiceOverControlMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\VolumeControl.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\VolumeDisplayMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\MetronomeMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\MetronomeBeats.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\MetronomeClickMixer.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\MetronomeAudioHook.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\MetronomeSongClock.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\MetronomeWav.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\MetronomeCountIn.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\SongDatesMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\InputGainMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\SongSourceAuthorGroupsMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\LiveHeaderBaselines.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\LiveHeaderDatabase.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\LiveHeaderWatcher.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\LiveHeadersMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\SongAlbumGroupsMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\SongTitleTies.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\SongTitleTiesMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\SongListSort.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\SongSources.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\CustomSongBadgeMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\MissedNoteDotsMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\GameFixesMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\BothPlayersDisconnectedMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\DetectionTweakerMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\TuningLabelsMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\DisconnectedTunerMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\NonStopPlayLengthMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\TuningSortMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\TunerPitchFixMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\BassDetectionThresholdMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\ScoreAttackReturnMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\GuitarcadeTunerSkipMod.cpp">
       <Filter>Mods</Filter>
     </ClCompile>
     <ClCompile Include="MemUtil.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="SamplingProfiler.cpp">
+    <ClCompile Include="FrameProfiler.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="FrameProfiler.cpp">
+    <ClCompile Include="SamplingProfiler.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Lib\ImGUI\imgui.cpp">
@@ -159,9 +485,6 @@
     <ClCompile Include="ObjectUtil.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="Mods\DisableControllers.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
     <ClCompile Include="CC\Effects\ShuffleTonesEffect.cpp">
       <Filter>CrowdControl\Effects</Filter>
     </ClCompile>
@@ -174,9 +497,6 @@
     <ClCompile Include="CC\Effects\InvertedStringsEffect.cpp">
       <Filter>CrowdControl\Effects</Filter>
     </ClCompile>
-    <ClCompile Include="Mods\ExtendedRangeMode.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
     <ClCompile Include="CC\CCEffectList.cpp">
       <Filter>CrowdControl</Filter>
     </ClCompile>
@@ -186,14 +506,8 @@
     <ClCompile Include="CC\Effects\TurboSpeedEffect.cpp">
       <Filter>CrowdControl\Effects</Filter>
     </ClCompile>
-    <ClCompile Include="Mods\Midi.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
     <ClCompile Include="Lib\Midi\RtMidi.cpp">
       <Filter>Main Headers\Midi</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\VolumeControl.cpp">
-      <Filter>Mods</Filter>
     </ClCompile>
     <ClCompile Include="CC\Effects\RainbowNotesEffect.cpp">
       <Filter>CrowdControl\Effects</Filter>
@@ -201,20 +515,11 @@
     <ClCompile Include="CC\Effects\RainbowStringsEffect.cpp">
       <Filter>CrowdControl\Effects</Filter>
     </ClCompile>
-    <ClCompile Include="Mods\VoiceOverControl.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
     <ClCompile Include="CC\Effects\HighwayScrollSpeedEffect.cpp">
       <Filter>CrowdControl\Effects</Filter>
     </ClCompile>
     <ClCompile Include="Lib\ImGUI\imgui_tables.cpp">
       <Filter>Main Headers\ImGUI</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\RiffRepeater.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\AudioDevices.cpp">
-      <Filter>Mods</Filter>
     </ClCompile>
     <ClCompile Include="Wwise\SoundEngine.cpp">
       <Filter>Wwise</Filter>
@@ -237,27 +542,6 @@
     <ClCompile Include="Wwise\Logging.cpp">
       <Filter>Wwise</Filter>
     </ClCompile>
-    <ClCompile Include="Mods\BugPrevention.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\AssetLoadDrain.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\EnumerationDrain.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\EnumerationEnvironment.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\JsonNumberHash.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\ProfileBackups.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\ProfileSaveStreaming.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
     <ClCompile Include="Tests.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -266,9 +550,6 @@
     </ClCompile>
     <ClCompile Include="D3D/D3DHooks.cpp">
       <Filter>D3D</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\TrueTuning.cpp">
-      <Filter>Mods</Filter>
     </ClCompile>
     <ClCompile Include="CC\Effects\WavyNotesEffect.cpp">
       <Filter>CrowdControl\Effects</Filter>
@@ -288,6 +569,9 @@
     <ClCompile Include="SongTuning.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="GameDumps.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="GameState.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -297,85 +581,26 @@
     <ClCompile Include="D3DOverlay.cpp">
       <Filter>D3D</Filter>
     </ClCompile>
-    <ClCompile Include="Mods\Loft.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\LoftMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\EnumerationMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\RemoveSkylineMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\UltrawideMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\UltrawideRRDim.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\RemoveHeadstockMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\RemoveLyricsMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\ShowSongTimerMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\NonStopPlayTimerMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\VolumeDisplayMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\RiffRepeaterMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\AutoLoadProfileMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\AlternativeSampleRateMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\MidiMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\GuitarSpeakMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\SongPreviewsMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\ScreenShotScoresMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\MicrophoneVolumeOverrideMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\AllowAudioInBackgroundMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\TwoRTCBypassMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\ExtendedRangeMod.cpp">
-      <Filter>Mods</Filter>
-    </ClCompile>
-    <ClCompile Include="Mods\LaunchOnExternalMonitor.cpp">
-      <Filter>Mods</Filter>
+    <ClCompile Include="ImGuiFontManager.cpp">
+      <Filter>D3D</Filter>
     </ClCompile>
     <ClCompile Include="Menu.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SettingsMenu.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="SettingEdits.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="DirectInputComposite.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="DirectInputCapture.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="QualityOfLife.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="Keybindings.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="Twitch.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="ModManager.cpp">
@@ -390,6 +615,12 @@
     <ClCompile Include="Framework\MainThreadInbox.cpp">
       <Filter>Framework</Filter>
     </ClCompile>
+    <ClCompile Include="Framework\HudRegistry.cpp">
+      <Filter>Framework</Filter>
+    </ClCompile>
+    <ClCompile Include="Framework\MenuRegistry.cpp">
+      <Filter>Framework</Filter>
+    </ClCompile>
     <ClCompile Include="Framework\ModContext.cpp">
       <Filter>Framework</Filter>
     </ClCompile>
@@ -402,27 +633,138 @@
     <ClCompile Include="Framework\ResourceLedger.cpp">
       <Filter>Framework</Filter>
     </ClCompile>
-    <ClCompile Include="Mods\GameplayTelemetryMod.cpp">
-      <Filter>Mods</Filter>
+    <ClCompile Include="Framework\HookWatchdog.cpp">
+      <Filter>Framework</Filter>
     </ClCompile>
-    <ClCompile Include="Mods\GameplayTelemetryEvents.cpp">
-      <Filter>Mods</Filter>
+    <ClCompile Include="Framework\StallMonitor.cpp">
+      <Filter>Framework</Filter>
     </ClCompile>
-    <ClCompile Include="Mods\GameplayTelemetryBridge.cpp">
-      <Filter>Mods</Filter>
+    <ClCompile Include="Framework\RenderThreadLog.cpp">
+      <Filter>Framework</Filter>
+    </ClCompile>
+    <ClCompile Include="Framework\GameVersion.cpp">
+      <Filter>Framework</Filter>
+    </ClCompile>
+    <ClCompile Include="Framework\DrawRegistry.cpp">
+      <Filter>Framework</Filter>
+    </ClCompile>
+    <ClCompile Include="Framework\AudioInput.cpp">
+      <Filter>Framework</Filter>
+    </ClCompile>
+    <ClCompile Include="Framework\SettingsSchema.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Framework\SettingsStore.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Framework\KeyNames.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Framework\SettingsManifest.cpp">
+      <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="EngineString.hpp">
       <Filter>Main Headers</Filter>
     </ClInclude>
+    <ClInclude Include="GameJson.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="TuningLabelPolicy.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="NonStopPlayLengthPolicy.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="DetectionAccuracyPolicy.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="DetectionSitePatch.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="TuningPromptPolicy.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\GameplayTelemetryMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\GameplayTelemetryEvents.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\GameplayTelemetryAttempt.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\GameplayTelemetryResult.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\GameplayTelemetryConfig.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\GameplayTelemetryBridge.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\AnchorPassSpeedup.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\PhraseBanner.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\PhraseBanner\phrase_bars_vtf.h">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\PhraseBanner\phrase_progress_vtf.h">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\ChartPrepSpeedup.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\LyricsRenderSpeedup.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\TuningSortInterface.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\TuningSortPolicy.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\SongSearchHooks.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\UltrawideRRDim.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\UltrawideMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\ProfileSaveStreaming.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\ProfileBackups.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\UltrawideState.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\UltrawideShaders.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\UltrawideFullStage.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\DeviceEvents.hpp">
+      <Filter>Framework</Filter>
+    </ClInclude>
     <ClInclude Include="MemUtil.hpp">
       <Filter>Main Headers</Filter>
     </ClInclude>
-    <ClInclude Include="SamplingProfiler.hpp">
+    <ClInclude Include="GameDumps.hpp">
       <Filter>Main Headers</Filter>
     </ClInclude>
     <ClInclude Include="FrameProfiler.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="SamplingProfiler.hpp">
       <Filter>Main Headers</Filter>
     </ClInclude>
     <ClInclude Include="Offsets.hpp">
@@ -432,6 +774,12 @@
       <Filter>Main Headers</Filter>
     </ClInclude>
     <ClInclude Include="AspectRatio.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="BorderlessWindow.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="DesktopModeRestore.hpp">
       <Filter>Main Headers</Filter>
     </ClInclude>
     <ClInclude Include="Lib\DirectX\d3d9.h">
@@ -497,18 +845,6 @@
     <ClInclude Include="Lib\Detours\detours.h">
       <Filter>Main Headers\Detours</Filter>
     </ClInclude>
-    <ClInclude Include="D3D/D3DHelper.hpp">
-      <Filter>D3D</Filter>
-    </ClInclude>
-    <ClInclude Include="D3D/D3DHooks.hpp">
-      <Filter>D3D</Filter>
-    </ClInclude>
-    <ClInclude Include="D3D/UltrawideShaders.hpp">
-      <Filter>D3D</Filter>
-    </ClInclude>
-    <ClInclude Include="D3D/D3D.hpp">
-      <Filter>D3D</Filter>
-    </ClInclude>
     <ClInclude Include="CC\Effects\BigNoteheadEffect.hpp">
       <Filter>CrowdControl\Effects\EffectHeaders</Filter>
     </ClInclude>
@@ -551,28 +887,414 @@
     <ClInclude Include="CC\Effects\TurboSpeedEffect.hpp">
       <Filter>CrowdControl\Effects\EffectHeaders</Filter>
     </ClInclude>
+    <ClInclude Include="Mods\AllowAudioInBackgroundMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\AlternativeSampleRateMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\AudioDevices.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\BugPrevention.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\ToneBankQueue.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\CalibrationMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="DottedSlider.hpp" />
+    <ClInclude Include="AudioOutputPolicy.hpp" />
+    <ClInclude Include="CalibrationPolicy.hpp" />
+    <ClInclude Include="DisconnectedPolicy.hpp" />
+    <ClInclude Include="CalibrationSettings.hpp" />
+    <ClInclude Include="InputTrimPolicy.hpp" />
+    <ClInclude Include="NoiseGatePolicy.hpp" />
+    <ClInclude Include="InstrumentPolicy.hpp" />
     <ClInclude Include="Mods\CollectColors.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\CustomHighwayColorsMod.hpp">
       <Filter>Mods\Headers</Filter>
     </ClInclude>
     <ClInclude Include="Mods\CustomSongTitles.hpp">
       <Filter>Mods\Headers</Filter>
     </ClInclude>
-    <ClInclude Include="Mods\ExtraSongLists.hpp">
+    <ClInclude Include="Mods\DrawMeshTags.hpp">
       <Filter>Mods\Headers</Filter>
     </ClInclude>
     <ClInclude Include="Mods\Enumeration.hpp">
       <Filter>Mods\Headers</Filter>
     </ClInclude>
+    <ClInclude Include="Mods\EnumerationMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationWatchPolicy.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\NativeBegin.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\BootLoft.hpp" />
+    <ClInclude Include="Mods\TitleFade.hpp" />
+    <ClInclude Include="Mods\TitleFadeBytes.hpp" />
+    <ClInclude Include="Mods\MissingFileLog.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\BootIntro.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\ProfileAutoLoadMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\UplayLoginMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\AssetLoadDrain.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\DxvkFrameBudget.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\UltrafastLoadMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\LazyVfs.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\JsonNumberHash.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationZeroCopyWalk.inc">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationStagePatches.inc">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationPreparation.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationPackage.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationPackageFilter.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationOwnership.inc">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationOwnership.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationMapperRestore.inc">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationMapperHashChecks.inc">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationMapperHash.inc">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationMapperHash.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationLocateMemo.inc">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationLlid.inc">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationIndex.inc">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationFrameBudget.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationEnvironment.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationDrain.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationCandidateIndex.inc">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\CacheStore.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationCache.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationBorrowedName.inc">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\EnumerationBorrowedHooks.inc">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\ExtendedRangeMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
     <ClInclude Include="Mods\ExtendedRangeMode.hpp">
       <Filter>Mods\Headers</Filter>
     </ClInclude>
-    <ClInclude Include="Mods\GuitarSpeak.hpp">
+    <ClInclude Include="Mods\ExtraSongLists.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\FretlessMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\UpdateNoticeMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\GameNotification.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\GreenScreenWallMod.hpp">
       <Filter>Mods\Headers</Filter>
     </ClInclude>
     <ClInclude Include="Mods\GuitarSkeletons.hpp">
       <Filter>Mods\Headers</Filter>
     </ClInclude>
-    <ClInclude Include="Mods\DisableControllers.hpp">
+    <ClInclude Include="Mods\GuitarSpeak.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\GuitarSpeakMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\LaunchOnExternalMonitor.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\Loft.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\LoftMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\MicrophoneVolumeOverrideMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\Midi.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\MidiAsyncQueue.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\MidiRouting.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\MidiTuning.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\MidiMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\NonStopPlayTimerMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\RainbowNotesMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\RemoveFingerprintsMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\RemoveHeadstockMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\RemoveInlaysMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\RemoveLaneMarkersMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\RemoveLyricsMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\SettingsMenuMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\RemoveSkylineMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\RiffRepeater.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\RiffRepeaterMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\ScoreAttackSpeedPolicy.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\ScreenShotScoresMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\ShowCurrentNoteMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\ShowSongTimerMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\FpsCounterMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\FpsCounterReadout.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\SongAccuracyMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\SongPreviewsMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\TrueTuning.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\TwitchMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\TwoRTCBypassMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\MultiplayerInputModeMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\VoiceOverControl.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\VoiceOverControlMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\VolumeControl.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\PlayerMute.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\HeldVolume.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\LoopMute.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\VolumeDisplayMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\MetronomeMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\MetronomeBeats.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\MetronomeClickMixer.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\MetronomeAudioHook.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\MetronomeSongClock.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\MetronomeWav.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\MetronomeCountIn.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\SongDatesMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\InputGainMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\SongSourceAuthorGroupsMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\LiveHeaderBaselines.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\LiveHeaderDatabase.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\LiveHeaderEdits.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\LiveHeaderSession.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\LiveHeaderWatcher.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\LiveHeadersMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\SongAlbumGroups.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\SongAlbumGroupsMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\SongTitleTies.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\SongTitleTiesMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\SongListSort.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\SongSources.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\CustomSongBadgeMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\MissedNoteDotsChart.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\MissedNoteDotsMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\GameFixesMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\BothPlayersDisconnectedMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\DetectionTweakerMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\DetectionTweakerPolicy.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\TuningLabelsMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\DisconnectedTunerMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\NonStopPlayLengthMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\TuningSortMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\TunerPitchFixMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\BassDetectionThresholdMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\ScoreAttackReturnMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\OfficialSongs.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\GuitarcadeTunerSkipMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\SongDatesOfficial.inc">
       <Filter>Mods\Headers</Filter>
     </ClInclude>
     <ClInclude Include="CC\CCEffect.hpp">
@@ -590,23 +1312,20 @@
     <ClInclude Include="CC\CCStructs.hpp">
       <Filter>CrowdControl\Headers</Filter>
     </ClInclude>
-    <ClInclude Include="Mods\Midi.hpp">
-      <Filter>Mods\Headers</Filter>
+    <ClInclude Include="CC\ControlServerStartupPolicy.hpp">
+      <Filter>CrowdControl\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="CC\ControlServerWait.hpp">
+      <Filter>CrowdControl\Headers</Filter>
     </ClInclude>
     <ClInclude Include="Lib\Midi\RtMidi.h">
       <Filter>Main Headers\Midi</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\VolumeControl.hpp">
-      <Filter>Mods\Headers</Filter>
     </ClInclude>
     <ClInclude Include="CC\Effects\RainbowNotesEffect.hpp">
       <Filter>CrowdControl\Effects\EffectHeaders</Filter>
     </ClInclude>
     <ClInclude Include="CC\Effects\RainbowStringsEffect.hpp">
       <Filter>CrowdControl\Effects\EffectHeaders</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\VoiceOverControl.hpp">
-      <Filter>Mods\Headers</Filter>
     </ClInclude>
     <ClInclude Include="CC\Effects\HighwayScrollSpeedEffect.hpp">
       <Filter>CrowdControl\Effects\EffectHeaders</Filter>
@@ -616,12 +1335,6 @@
     </ClInclude>
     <ClInclude Include="Lib\Json\json.hpp">
       <Filter>Main Headers\Json</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\RiffRepeater.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\AudioDevices.hpp">
-      <Filter>Mods\Headers</Filter>
     </ClInclude>
     <ClInclude Include="Wwise\Exports.hpp">
       <Filter>Wwise\Headers</Filter>
@@ -653,27 +1366,6 @@
     <ClInclude Include="Wwise\PluginRegistration.hpp">
       <Filter>Wwise\Headers</Filter>
     </ClInclude>
-    <ClInclude Include="Mods\BugPrevention.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\AssetLoadDrain.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\EnumerationDrain.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\EnumerationEnvironment.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\JsonNumberHash.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\ProfileBackups.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\ProfileSaveStreaming.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
     <ClInclude Include="Tests.hpp">
       <Filter>Main Headers</Filter>
     </ClInclude>
@@ -692,9 +1384,6 @@
     <ClInclude Include="Lib\Ini\SimpleIni.h">
       <Filter>Main Headers\Ini</Filter>
     </ClInclude>
-    <ClInclude Include="Mods\TrueTuning.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
     <ClInclude Include="CC\Effects\WavyNotesEffect.hpp">
       <Filter>CrowdControl\Effects\EffectHeaders</Filter>
     </ClInclude>
@@ -710,80 +1399,20 @@
     <ClInclude Include="GameState.hpp">
       <Filter>Main Headers</Filter>
     </ClInclude>
+    <ClInclude Include="SongSession.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
     <ClInclude Include="SongTimer.hpp">
       <Filter>Main Headers</Filter>
     </ClInclude>
     <ClInclude Include="D3DOverlay.hpp">
       <Filter>D3D</Filter>
     </ClInclude>
-    <ClInclude Include="Mods\Loft.hpp">
-      <Filter>Mods\Headers</Filter>
+    <ClInclude Include="ImGuiFontManager.hpp">
+      <Filter>D3D</Filter>
     </ClInclude>
-    <ClInclude Include="Mods\LoftMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\EnumerationMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\RemoveSkylineMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\UltrawideMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\UltrawideRRDim.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\RemoveHeadstockMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\RemoveLyricsMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\ShowSongTimerMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\NonStopPlayTimerMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\VolumeDisplayMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\RiffRepeaterMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\AutoLoadProfileMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\AlternativeSampleRateMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\MidiMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\GuitarSpeakMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\SongPreviewsMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\ScreenShotScoresMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\MicrophoneVolumeOverrideMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\AllowAudioInBackgroundMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\TwoRTCBypassMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\ExtendedRangeMod.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\LaunchOnExternalMonitor.hpp">
-      <Filter>Mods\Headers</Filter>
+    <ClInclude Include="ImGuiFontValidation.hpp">
+      <Filter>D3D</Filter>
     </ClInclude>
     <ClInclude Include="Framework\GamePhase.hpp">
       <Filter>Framework</Filter>
@@ -797,11 +1426,28 @@
     <ClInclude Include="Framework\CommandTypes.hpp">
       <Filter>Framework</Filter>
     </ClInclude>
+    <ClInclude Include="Framework\SearchTypingGate.hpp">
+      <Filter>Framework</Filter>
+    </ClInclude>
     <ClInclude Include="Framework\ConflictResolver.hpp">
       <Filter>Framework</Filter>
     </ClInclude>
     <ClInclude Include="Framework\IMod.hpp">
       <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\HudRegistry.hpp">
+      <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\MenuRegistry.hpp">
+      <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\InputCapture.hpp">
+      <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="DirectInputComposite.hpp"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="Framework\CompositeGamepadPolicy.hpp"><Filter>Framework</Filter></ClInclude>
+    <ClInclude Include="DirectInputCapture.hpp">
+      <Filter>Main Headers</Filter>
     </ClInclude>
     <ClInclude Include="Framework\MainThreadInbox.hpp">
       <Filter>Framework</Filter>
@@ -812,7 +1458,43 @@
     <ClInclude Include="Framework\ModRegistry.hpp">
       <Filter>Framework</Filter>
     </ClInclude>
+    <ClInclude Include="Framework\HookWatchdog.hpp">
+      <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\StallMonitor.hpp">
+      <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\RenderThreadLog.hpp">
+      <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\GameVersion.hpp">
+      <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\InstructionPatch.hpp">
+      <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\ThreadExecutionPolicy.hpp">
+      <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\TrampolinePolicy.hpp">
+      <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\BootPatchBundlePolicy.hpp">
+      <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\GameMemory.hpp">
+      <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\ManagedPatchSet.hpp">
+      <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\GameMemoryDump.hpp">
+      <Filter>Framework</Filter>
+    </ClInclude>
     <ClInclude Include="Framework\Framework.hpp">
+      <Filter>Framework</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\DrawRegistry.hpp">
       <Filter>Framework</Filter>
     </ClInclude>
     <ClInclude Include="Resolution.h">
@@ -842,50 +1524,146 @@
     <ClInclude Include="Menu.hpp">
       <Filter>Main Headers</Filter>
     </ClInclude>
+    <ClInclude Include="SettingsMenu.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="SettingEdits.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="IniPatch.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="SongKeyPolicy.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="ScoreAttackReturnPolicy.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="GameReads\ExtendedRangeReads.hpp">
+      <Filter>Game Reads</Filter>
+    </ClInclude>
+    <ClInclude Include="GameReads\RecordedReads.hpp">
+      <Filter>Game Reads</Filter>
+    </ClInclude>
+    <ClInclude Include="GameReads\EngineStringReads.hpp">
+      <Filter>Game Reads</Filter>
+    </ClInclude>
+    <ClInclude Include="GameReads\SongRowReads.hpp">
+      <Filter>Game Reads</Filter>
+    </ClInclude>
+    <ClInclude Include="GameReads\GameplayTelemetryReads.hpp">
+      <Filter>Game Reads</Filter>
+    </ClInclude>
+    <ClInclude Include="GameReads\SongSessionReads.hpp">
+      <Filter>Game Reads</Filter>
+    </ClInclude>
+    <ClInclude Include="GameReads\SongTuningReads.hpp">
+      <Filter>Game Reads</Filter>
+    </ClInclude>
+    <ClInclude Include="GameFolderPath.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Utf8.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="RsAsioFiles.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
     <ClInclude Include="QualityOfLife.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="SitePatchGroup.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="SeptSites.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="SiteText.hpp">
       <Filter>Main Headers</Filter>
     </ClInclude>
     <ClInclude Include="Keybindings.hpp">
       <Filter>Main Headers</Filter>
     </ClInclude>
-    <ClInclude Include="Twitch.hpp">
-      <Filter>Main Headers</Filter>
-    </ClInclude>
     <ClInclude Include="ModManager.hpp">
       <Filter>Main Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="D3D\GdiplusManager.hpp">
-      <Filter>D3D</Filter>
     </ClInclude>
     <ClInclude Include="NoteData.h">
       <Filter>Main Headers\Structs</Filter>
     </ClInclude>
+    <ClInclude Include="Framework\SettingsSchema.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\SettingsStore.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\KeyNames.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\AtomicSharedPtr.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\SettingsManifest.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\CommandCollisionDiagnostics.hpp">
+      <Filter>Framework\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\CommandTypes.hpp">
+      <Filter>Framework\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\CommandRouter.hpp">
+      <Filter>Framework\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\ConflictResolver.hpp">
+      <Filter>Framework\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\DrawRegistry.hpp">
+      <Filter>Framework\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\AudioInput.hpp">
+      <Filter>Framework\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\Framework.hpp">
+      <Filter>Framework\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\HudRegistry.hpp">
+      <Filter>Framework\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\IMod.hpp">
+      <Filter>Framework\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\MainThreadInbox.hpp">
+      <Filter>Framework\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\ModContext.hpp">
+      <Filter>Framework\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\MenuRegistry.hpp">
+      <Filter>Framework\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Framework\ModRegistry.hpp">
+      <Filter>Framework\Headers</Filter>
+    </ClInclude>
     <ClInclude Include="Framework\ResourceLedger.hpp">
-      <Filter>Framework</Filter>
+      <Filter>Framework\Headers</Filter>
     </ClInclude>
-    <ClInclude Include="D3D/UltrawideFullStage.hpp">
-      <Filter>Main Headers</Filter>
+    <ClInclude Include="Framework\GamePhase.hpp">
+      <Filter>Framework\Headers</Filter>
     </ClInclude>
-    <ClInclude Include="Scrapped.hpp">
-      <Filter>Main Headers</Filter>
+    <ClInclude Include="D3D/D3D.hpp">
+      <Filter>D3D\Headers</Filter>
     </ClInclude>
-    <ClInclude Include="Mods\GameplayTelemetryMod.hpp">
-      <Filter>Mods\Headers</Filter>
+    <ClInclude Include="D3D/D3DHelper.hpp">
+      <Filter>D3D\Headers</Filter>
     </ClInclude>
-    <ClInclude Include="Mods\GameplayTelemetryEvents.hpp">
-      <Filter>Mods\Headers</Filter>
+    <ClInclude Include="D3D/D3DHooks.hpp">
+      <Filter>D3D\Headers</Filter>
     </ClInclude>
-    <ClInclude Include="Mods\GameplayTelemetryAttempt.hpp">
-      <Filter>Mods\Headers</Filter>
+    <ClInclude Include="D3DOverlay.hpp">
+      <Filter>D3D\Headers</Filter>
     </ClInclude>
-    <ClInclude Include="Mods\GameplayTelemetryResult.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\GameplayTelemetryConfig.hpp">
-      <Filter>Mods\Headers</Filter>
-    </ClInclude>
-    <ClInclude Include="Mods\GameplayTelemetryBridge.hpp">
-      <Filter>Mods\Headers</Filter>
+    <ClInclude Include="D3D\GdiplusManager.hpp">
+      <Filter>D3D\Headers</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

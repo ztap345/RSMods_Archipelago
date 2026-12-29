@@ -5,15 +5,15 @@ namespace {
 	uintptr_t loaderStepFunc = 0;
 	unsigned int maxLoadsPerLoaderTick = 64;
 	bool installed = false;
-	volatile unsigned int loopActive = 0;	// Set from the game thread, read on the loader thread.
-	volatile unsigned int extraLoads = 0;
+	// Written on the game thread; read on the loader thread.
+	volatile unsigned int loopActive = 0;
+	std::atomic<unsigned int> extraLoads{ 0 };
 
 	extern "C" void __cdecl AssetLoadNoteLoop(unsigned int extra) {
-		extraLoads += extra;
+		extraLoads.fetch_add(extra, std::memory_order_relaxed);
 	}
 
-	// stdcall(this), like the loader's step function. Calls it again while it reports progress and the scan is draining.
-	// EBX/ESI/EDI are preserved (the callee preserves them too), and the last AL is returned.
+	// stdcall(this); preserve EBX/ESI/EDI and return the final AL progress flag.
 	void __declspec(naked) LoaderStepLoop() {
 		__asm {
 			push ebp
@@ -48,19 +48,17 @@ namespace {
 
 void AssetLoadDrain::SetActive(bool active) {
 	if (installed && loopActive != (active ? 1u : 0u))
-		LOG_INFO("(ASSET LOADS) Batching " << (active ? "on" : "off") << ", extra loads so far " << extraLoads << std::endl);
+		LOG_INFO("(ASSET LOADS) Batching " << (active ? "on" : "off") << ", extra loads so far " << extraLoads.load(std::memory_order_relaxed) << std::endl);
 	loopActive = active ? 1 : 0;
+}
+
+unsigned int AssetLoadDrain::ExtraSteps() {
+	return extraLoads.load(std::memory_order_relaxed);
 }
 
 void AssetLoadDrain::Install() {
 	if (installed)
 		return;
-
-	maxLoadsPerLoaderTick = static_cast<unsigned int>((std::clamp)(Settings::GetModSetting(Settings::Setting::FastEnumerationAssetLoadsPerTick), 1, 1024));
-	if (maxLoadsPerLoaderTick == 1) {
-		LOG_INFO("(ASSET LOADS) Background loader left at one load per tick" << std::endl);
-		return;
-	}
 
 	const uintptr_t callSite = Offsets::ptr_assetLoaderStepCall;
 	loaderStepFunc = Offsets::func_assetLoaderStep;

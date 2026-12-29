@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Testable, UI-framework-free installer logic shared by the Avalonia installer and its tests. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>RS2014_Mod_Installer</RootNamespace>
+    <AssemblyName>Installer.Core</AssemblyName>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <!-- No WinForms/Avalonia: this project must stay UI-framework free. -->
+    <UseWindowsForms>false</UseWindowsForms>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="GameBuilds.json" LogicalName="RS2014_Mod_Installer.GameBuilds.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Installer.Core.Tests" />
+  </ItemGroup>
+
+</Project>

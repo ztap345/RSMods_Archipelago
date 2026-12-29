@@ -20,6 +20,9 @@ namespace CollectColors {
 	RSColor GetGuitarcadeAdditiveColor(int stringHue, int stringNumber, bool colorBlind);
 	RSColor GetGuitarcadeUIColor(int stringHue, int stringNumber, bool colorBlind);
 
+	// Every string color (Ambient_N, Glow_CB, ...) made from the color the user picked for the string.
+	ColorMap BuildStringColors(const RSColor& stringColor, int strIdx, bool colorBlind);
+
 	float Min(float fR, float fG, float fB);
 	float Max(float fR, float fG, float fB);
 	void SetColors(RSColor);
@@ -30,16 +33,21 @@ namespace CollectColors {
 	inline int H;
 	inline float S, L, R, G, B;
 
-	// Use Exact Colors. These work on their own values (no shared H / S / L state) and keep the hue wrapped into [0, 360).
+	// Use Exact Colors. These keep no shared state, unlike the H / S / L above.
 	struct HSLColor {
-		float h = 0.0f; // Degrees, [0, 360)
-		float s = 0.0f; // [0, 1]
-		float l = 0.0f; // [0, 1]
+		// Degrees, [0, 360)
+		float h = 0.0f;
+		float s = 0.0f;
+		float l = 0.0f;
 	};
 
 	HSLColor ToHSL(const RSColor& color);
+	// Wraps any hue and clamps saturation and lightness to [0, 1].
 	RSColor FromHSL(const HSLColor& color);
+	// Moves pixel, shaded for anchor, to the same shade of target: the hue shifts by target - anchor, the saturation
+	// scales, and the lightness is remapped so anchor's lands on target's. Returns pixel when target == anchor.
 	RSColor Recolor(const RSColor& pixel, const RSColor& anchor, const RSColor& target);
 	float ColorDistance(const RSColor& a, const RSColor& b);
+	// Index of the candidate closest to target; ties go to preferred, which must be a valid index.
 	size_t NearestColor(const RSColor& target, const ColorList& candidates, size_t preferred);
 };

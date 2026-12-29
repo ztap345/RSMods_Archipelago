@@ -13,7 +13,9 @@ enum StringState {
 	OddHighlightedFretNumber = 0x428,
 	EvenHighlightedFretNumber = 0x440, //Particles?
 	FretWire = 0x458,
+	TextIndicator = 0x470,
 	Text = 0x488,
+	BodyPrev = 0x4a0,
 	BodyNorm = 0x4b8,
 	BodyAcc = 0x4d0
 	/*Ambient = 0x350, //name = "GuitarStringsAmbientColorBlind" id = "3175458924
@@ -31,7 +33,7 @@ enum StringState {
 	BodyNorm = 0x4b8 //= name = "NotewayBodypartsPreviewBlind" id = "338656387"
 	//BodyPrev == ?? - doesn't seem to be used while in a song*/
 
-	// GC stuff not used, because can't use GC in non E standard anyway, 
+	// GC stuff not used, because can't use GC in non E standard anyway,
 	//but including theoretical values for the "replace all and self defined CB mode options.
 
 	/*

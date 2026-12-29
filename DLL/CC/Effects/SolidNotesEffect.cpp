@@ -1,6 +1,8 @@
 #include "../../stdafx.h"
 #include "SolidNotesEffect.hpp"
 #include "../../Framework/Framework.hpp"
+#include "../../D3D/D3DHooks.hpp"
+#include "../../Mods/TwitchMod.hpp"
 
 namespace Setting = Settings::Setting;
 
@@ -51,9 +53,9 @@ namespace CrowdControl::Effects {
 
 		// Update note texture
 		Framework::Registry().EnqueueSettingsUpdate([hexColor] {
-			Settings::UpdateModSetting(Setting::SolidNoteColor, hexColor);
+			Settings::UpdateTwitchSetting(Setting::Twitch::SolidNoteColor, hexColor);
 			Settings::UpdateTwitchSetting(Setting::Twitch::SolidNotes, "on");
-			D3DHooks::regenerateUserDefinedTexture = true;
+			D3DHooks::RecreateTextures = true;
 		});
 
 		SetDuration(request);
@@ -107,18 +109,16 @@ namespace CrowdControl::Effects {
 
 		LOG_INFO("SolidNotesRandomEffect - Colors Saved" << std::endl);
 		
-		static std::uniform_real_distribution<> urd(0, randomTextureCount - 1);
-		currentRandomTexture = static_cast<int>(urd(rng));
+		static std::uniform_real_distribution<> urd(0, TwitchMod::randomTextureCount - 1);
+		const int picked = static_cast<int>(urd(rng));
 
-		LOG_INFO("SolidNotesRandomEffect - Picked color " << currentRandomTexture << "/" << randomTextureCount << std::endl);
+		LOG_INFO("SolidNotesRandomEffect - Picked color " << picked << "/" << TwitchMod::randomTextureCount << std::endl);
 
-		// Set random solid color
-		ERMode::customSolidColor.clear();
-		ERMode::customSolidColor.insert(ERMode::customSolidColor.begin(), 6, randomTextureColors[currentRandomTexture]);
-
-		twitchUserDefinedTexture = randomTextures[currentRandomTexture];
-
-		Framework::Registry().EnqueueSettingsUpdate([] {
+		// TwitchMod draws randomTextures[currentRandomTexture] while the colour is "random". Pointing its user-defined
+		// texture at a random one instead had both release the same texture.
+		Framework::Registry().EnqueueSettingsUpdate([picked] {
+			TwitchMod::currentRandomTexture = picked;
+			Settings::UpdateTwitchSetting(Setting::Twitch::SolidNoteColor, "random");
 			Settings::UpdateTwitchSetting(Setting::Twitch::SolidNotes, "on");
 		});
 
@@ -188,9 +188,9 @@ namespace CrowdControl::Effects {
 		// Update note texture and publish its regeneration request as one ordered settings change.
 		const std::string hexColor = ss.str();
 		Framework::Registry().EnqueueSettingsUpdate([hexColor] {
-			Settings::UpdateModSetting(Setting::SolidNoteColor, hexColor);
+			Settings::UpdateTwitchSetting(Setting::Twitch::SolidNoteColor, hexColor);
 			Settings::UpdateTwitchSetting(Setting::Twitch::SolidNotes, "on");
-			D3DHooks::regenerateUserDefinedTexture = true;
+			D3DHooks::RecreateTextures = true;
 		});
 
 		SetDuration(request);

@@ -19,6 +19,56 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="FrameProfiler.cpp" />
+    <ClCompile Include="SamplingProfiler.cpp" />
+    <ClCompile Include="DirectInputComposite.cpp" />
+    <ClCompile Include="Mods\GameplayTelemetryMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\GameplayTelemetryEvents.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\GameplayTelemetryBridge.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Mods\AnchorPassSpeedup.cpp">
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\PhraseBanner.cpp">
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\ChartPrepSpeedup.cpp">
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\LyricsRenderSpeedup.cpp">
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\DxvkFrameBudget.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\SongSearchHooks.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\UltrawideRRDim.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\UltrawideMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\ProfileSaveStreaming.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\ProfileBackups.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
     <ClCompile Include="CC\CCEffect.cpp">
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
@@ -85,6 +135,7 @@
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../../stdafx.h</PrecompiledHeaderFile>
     </ClCompile>
     <ClCompile Include="D3DOverlay.cpp" />
+    <ClCompile Include="ImGuiFontManager.cpp" />
     <ClCompile Include="GameState.cpp" />
     <ClCompile Include="Keybindings.cpp" />
     <ClCompile Include="Keyboard.cpp" />
@@ -99,6 +150,9 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="Menu.cpp" />
+    <ClCompile Include="SettingsMenu.cpp" />
+    <ClCompile Include="SettingEdits.cpp" />
+    <ClCompile Include="DirectInputCapture.cpp" />
     <ClCompile Include="ModManager.cpp" />
     <ClCompile Include="Framework\CommandCollisionDiagnostics.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
@@ -109,7 +163,13 @@
     <ClCompile Include="Framework\MainThreadInbox.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="Framework\HudRegistry.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="Framework\ModContext.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Framework\MenuRegistry.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="Framework\ModRegistry.cpp">
@@ -118,194 +178,328 @@
     <ClCompile Include="Framework\ResourceLedger.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="Mods\AudioDevices.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\BugPrevention.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\AssetLoadDrain.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\GameplayTelemetryMod.cpp">
-      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\GameplayTelemetryEvents.cpp">
-      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\GameplayTelemetryBridge.cpp">
+    <ClCompile Include="Framework\HookWatchdog.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="Mods\JsonNumberHash.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+    <ClCompile Include="Framework\StallMonitor.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="Mods\EnumerationDrain.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+    <ClCompile Include="Framework\RenderThreadLog.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="Mods\EnumerationEnvironment.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+    <ClCompile Include="Framework\DrawRegistry.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="Mods\ProfileBackups.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+    <ClCompile Include="Framework\AudioInput.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="Mods\ProfileSaveStreaming.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+    <ClCompile Include="Framework\SettingsSchema.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="Mods\Loft.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+    <ClCompile Include="Framework\SettingsStore.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="Mods\LoftMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+    <ClCompile Include="Framework\KeyNames.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="Mods\EnumerationMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+    <ClCompile Include="Framework\SettingsManifest.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="Mods\RemoveSkylineMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\UltrawideMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\UltrawideRRDim.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\RemoveHeadstockMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\RemoveLyricsMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\ShowSongTimerMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\NonStopPlayTimerMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\VolumeDisplayMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\RiffRepeaterMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\AutoLoadProfileMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\AlternativeSampleRateMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\MidiMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\GuitarSpeakMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\SongPreviewsMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\ScreenShotScoresMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\MicrophoneVolumeOverrideMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+    <ClCompile Include="Framework\GameVersion.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="Mods\AllowAudioInBackgroundMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
     </ClCompile>
-    <ClCompile Include="Mods\TwoRTCBypassMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+    <ClCompile Include="Mods\AlternativeSampleRateMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\AudioDevices.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\BugPrevention.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\CalibrationMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\CollectColors.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Mods\CustomHighwayColorsMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\CustomSongTitles.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\Enumeration.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\EnumerationMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\NativeBegin.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\BootLoft.cpp"><PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile></ClCompile>
+    <ClCompile Include="Mods\TitleFade.cpp"><PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile></ClCompile>
+    <ClCompile Include="Mods\MissingFileLog.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\BootIntro.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\ProfileAutoLoadMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\UplayLoginMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\AssetLoadDrain.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\UltrafastLoadMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\LazyVfs.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\JsonNumberHash.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\EnumerationPreparation.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Mods\EnumerationEnvironment.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\EnumerationDrain.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\CacheStore.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\EnumerationCache.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
     </ClCompile>
     <ClCompile Include="Mods\ExtendedRangeMod.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\ExtendedRangeMode.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\ExtraSongLists.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\FretlessMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\UpdateNoticeMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\GameNotification.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\GreenScreenWallMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\GuitarSkeletons.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\GuitarSpeak.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\GuitarSpeakMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
     </ClCompile>
     <ClCompile Include="Mods\LaunchOnExternalMonitor.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\Loft.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\LoftMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\MicrophoneVolumeOverrideMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
     </ClCompile>
     <ClCompile Include="Mods\Midi.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\MidiMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\NonStopPlayTimerMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\RainbowNotesMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\RemoveFingerprintsMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\RemoveHeadstockMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\RemoveInlaysMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\RemoveLaneMarkersMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\RemoveLyricsMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\RemoveSkylineMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\SettingsMenuMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
     </ClCompile>
     <ClCompile Include="Mods\RiffRepeater.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\RiffRepeaterMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\ScreenShotScoresMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\ShowCurrentNoteMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\ShowSongTimerMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\FpsCounterMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\SongAccuracyMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\SongPreviewsMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
     </ClCompile>
     <ClCompile Include="Mods\TrueTuning.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\TwitchMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\TwoRTCBypassMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\MultiplayerInputModeMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
     </ClCompile>
     <ClCompile Include="Mods\VoiceOverControl.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\VoiceOverControlMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
     </ClCompile>
     <ClCompile Include="Mods\VolumeControl.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\VolumeDisplayMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\MetronomeMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\MetronomeBeats.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\MetronomeClickMixer.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Mods\MetronomeAudioHook.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\MetronomeSongClock.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Mods\MetronomeWav.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Mods\MetronomeCountIn.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="Mods\SongDatesMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\InputGainMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\SongSourceAuthorGroupsMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\LiveHeaderBaselines.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\LiveHeaderDatabase.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\LiveHeaderWatcher.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\LiveHeadersMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\SongAlbumGroupsMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\SongTitleTies.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\SongTitleTiesMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\SongListSort.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\SongSources.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\CustomSongBadgeMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\MissedNoteDotsMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\GameFixesMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\BothPlayersDisconnectedMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\BassDetectionThresholdMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\DetectionTweakerMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\TuningLabelsMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\DisconnectedTunerMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\NonStopPlayLengthMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\TuningSortMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\TunerPitchFixMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\ScoreAttackReturnMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\GuitarcadeTunerSkipMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
     </ClCompile>
     <ClCompile Include="ObjectUtil.cpp" />
     <ClCompile Include="CC\Effects\ShuffleTonesEffect.cpp">
@@ -326,8 +520,8 @@
     <ClCompile Include="QualityOfLife.cpp" />
     <ClCompile Include="SongTimer.cpp" />
     <ClCompile Include="SongTuning.cpp" />
+    <ClCompile Include="GameDumps.cpp" />
     <ClCompile Include="Tests.cpp" />
-    <ClCompile Include="Twitch.cpp" />
     <ClCompile Include="VersioningStruct.cpp" />
     <ClCompile Include="Wwise\Exports.cpp">
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
@@ -369,9 +563,33 @@
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
     </ClCompile>
+    <ClInclude Include="Mods\GameplayTelemetryMod.hpp" />
+    <ClInclude Include="Mods\GameplayTelemetryEvents.hpp" />
+    <ClInclude Include="Mods\GameplayTelemetryAttempt.hpp" />
+    <ClInclude Include="Mods\GameplayTelemetryResult.hpp" />
+    <ClInclude Include="Mods\GameplayTelemetryConfig.hpp" />
+    <ClInclude Include="Mods\GameplayTelemetryBridge.hpp" />
+    <ClInclude Include="Mods\AnchorPassSpeedup.hpp" />
+    <ClInclude Include="Mods\PhraseBanner.hpp" />
+    <ClInclude Include="Mods\PhraseBanner\phrase_bars_vtf.h" />
+    <ClInclude Include="Mods\PhraseBanner\phrase_progress_vtf.h" />
+    <ClInclude Include="Mods\ChartPrepSpeedup.hpp" />
+    <ClInclude Include="Mods\LyricsRenderSpeedup.hpp" />
+    <ClInclude Include="Mods\TuningSortInterface.hpp" />
+    <ClInclude Include="Mods\TuningSortPolicy.hpp" />
+    <ClInclude Include="Mods\SongSearchHooks.hpp" />
+    <ClInclude Include="Mods\UltrawideRRDim.hpp" />
+    <ClInclude Include="Mods\UltrawideMod.hpp" />
+    <ClInclude Include="Mods\UltrawideState.hpp" />
+    <ClInclude Include="Mods\UltrawideShaders.hpp" />
+    <ClInclude Include="Mods\UltrawideFullStage.hpp" />
+    <ClInclude Include="Mods\ProfileSaveStreaming.hpp" />
+    <ClInclude Include="Mods\ProfileBackups.hpp" />
     <ClInclude Include="CC\CCEffectList.hpp" />
     <ClInclude Include="CC\CCEnums.hpp" />
     <ClInclude Include="CC\CCStructs.hpp" />
+    <ClInclude Include="CC\ControlServerStartupPolicy.hpp" />
+    <ClInclude Include="CC\ControlServerWait.hpp" />
     <ClInclude Include="CC\Effects\BigNoteheadEffect.hpp" />
     <ClInclude Include="CC\CCEffect.hpp" />
     <ClInclude Include="CC\ControlServer.hpp" />
@@ -383,11 +601,6 @@
     <ClInclude Include="CC\Effects\WavyNotesEffect.hpp" />
     <ClInclude Include="CC\Effects\ZoomEffect.hpp" />
     <ClCompile Include="D3D/D3DHooks.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\DisableControllers.cpp">
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
@@ -409,8 +622,6 @@
     </ClCompile>
     <ClInclude Include="D3D/D3DHelper.hpp" />
     <ClInclude Include="D3D/D3DHooks.hpp" />
-    <ClInclude Include="D3D/UltrawideShaders.hpp" />
-    <ClInclude Include="D3D/UltrawideFullStage.hpp" />
     <ClInclude Include="D3D/D3D.hpp" />
     <ClInclude Include="CC\Effects\DrunkModeEffect.hpp" />
     <ClInclude Include="CC\Effects\FYourFCEffect.hpp" />
@@ -423,13 +634,9 @@
     <ClInclude Include="CC\Effects\HighwayScrollSpeedEffect.hpp" />
     <ClInclude Include="D3DInfo.h" />
     <ClInclude Include="D3DOverlay.hpp" />
+    <ClInclude Include="ImGuiFontManager.hpp" />
+    <ClInclude Include="ImGuiFontValidation.hpp" />
     <ClInclude Include="D3D\GdiplusManager.hpp" />
-    <ClInclude Include="Mods\GameplayTelemetryMod.hpp" />
-    <ClInclude Include="Mods\GameplayTelemetryEvents.hpp" />
-    <ClInclude Include="Mods\GameplayTelemetryAttempt.hpp" />
-    <ClInclude Include="Mods\GameplayTelemetryResult.hpp" />
-    <ClInclude Include="Mods\GameplayTelemetryConfig.hpp" />
-    <ClInclude Include="Mods\GameplayTelemetryBridge.hpp" />
     <ClInclude Include="GameState.hpp" />
     <ClInclude Include="Keybindings.hpp" />
     <ClInclude Include="Keyboard.hpp" />
@@ -438,56 +645,212 @@
     <ClInclude Include="Lib\Midi\RtMidi.h" />
     <ClInclude Include="Log.hpp" />
     <ClInclude Include="Menu.hpp" />
+    <ClInclude Include="SettingsMenu.hpp" />
+    <ClInclude Include="SettingEdits.hpp" />
+    <ClInclude Include="IniPatch.hpp" />
+    <ClInclude Include="SongKeyPolicy.hpp" />
+    <ClInclude Include="ScoreAttackReturnPolicy.hpp" />
+    <ClInclude Include="GameReads\ExtendedRangeReads.hpp" />
+    <ClInclude Include="GameReads\RecordedReads.hpp" />
+    <ClInclude Include="GameReads\EngineStringReads.hpp" />
+    <ClInclude Include="GameReads\SongRowReads.hpp" />
+    <ClInclude Include="GameReads\GameplayTelemetryReads.hpp" />
+    <ClInclude Include="GameReads\SongSessionReads.hpp" />
+    <ClInclude Include="GameReads\SongTuningReads.hpp" />
+    <ClInclude Include="GameFolderPath.hpp" />
+    <ClInclude Include="Utf8.hpp" />
     <ClInclude Include="MidiPedal.h" />
     <ClInclude Include="ModManager.hpp" />
+    <ClInclude Include="Mods\AllowAudioInBackgroundMod.hpp" />
+    <ClInclude Include="Mods\AlternativeSampleRateMod.hpp" />
     <ClInclude Include="Mods\AudioDevices.hpp" />
     <ClInclude Include="Mods\BugPrevention.hpp" />
+    <ClInclude Include="Mods\ToneBankQueue.hpp" />
+    <ClInclude Include="Mods\CalibrationMod.hpp" />
+    <ClInclude Include="DottedSlider.hpp" />
+    <ClInclude Include="AudioOutputPolicy.hpp" />
+    <ClInclude Include="CalibrationPolicy.hpp" />
+    <ClInclude Include="DisconnectedPolicy.hpp" />
+    <ClInclude Include="CalibrationSettings.hpp" />
+    <ClInclude Include="InputTrimPolicy.hpp" />
+    <ClInclude Include="NoiseGatePolicy.hpp" />
+    <ClInclude Include="InstrumentPolicy.hpp" />
+    <ClInclude Include="Mods\CollectColors.hpp" />
+    <ClInclude Include="Mods\CustomHighwayColorsMod.hpp" />
+    <ClInclude Include="Mods\CustomSongTitles.hpp" />
+    <ClInclude Include="Mods\DrawMeshTags.hpp" />
+    <ClInclude Include="Mods\Enumeration.hpp" />
+    <ClInclude Include="Mods\EnumerationMod.hpp" />
+    <ClInclude Include="Mods\EnumerationWatchPolicy.hpp" />
+    <ClInclude Include="Mods\NativeBegin.hpp" />
+    <ClInclude Include="Mods\BootLoft.hpp" />
+    <ClInclude Include="Mods\TitleFade.hpp" />
+    <ClInclude Include="Mods\TitleFadeBytes.hpp" />
+    <ClInclude Include="Mods\MissingFileLog.hpp" />
+    <ClInclude Include="Mods\BootIntro.hpp" />
+    <ClInclude Include="Mods\ProfileAutoLoadMod.hpp" />
+    <ClInclude Include="Mods\UplayLoginMod.hpp" />
     <ClInclude Include="Mods\AssetLoadDrain.hpp" />
-    <ClInclude Include="Mods\EnumerationDrain.hpp" />
-    <ClInclude Include="Mods\EnumerationEnvironment.hpp" />
+    <ClInclude Include="Mods\UltrafastLoadMod.hpp" />
+    <ClInclude Include="Mods\DxvkFrameBudget.hpp" />
+    <ClInclude Include="Mods\LazyVfs.hpp" />
     <ClInclude Include="Mods\JsonNumberHash.hpp" />
-    <ClInclude Include="Mods\ProfileBackups.hpp" />
-    <ClInclude Include="Mods\ProfileSaveStreaming.hpp" />
-    <ClInclude Include="Mods\DisableControllers.hpp" />
+    <ClInclude Include="Mods\EnumerationZeroCopyWalk.inc" />
+    <ClInclude Include="Mods\EnumerationStagePatches.inc" />
+    <ClInclude Include="Mods\EnumerationPreparation.hpp" />
+    <ClInclude Include="Mods\EnumerationPackage.hpp" />
+    <ClInclude Include="Mods\EnumerationPackageFilter.hpp" />
+    <ClInclude Include="Mods\EnumerationOwnership.inc" />
+    <ClInclude Include="Mods\EnumerationOwnership.hpp" />
+    <ClInclude Include="Mods\EnumerationMapperRestore.inc" />
+    <ClInclude Include="Mods\EnumerationMapperHashChecks.inc" />
+    <ClInclude Include="Mods\EnumerationMapperHash.inc" />
+    <ClInclude Include="Mods\EnumerationMapperHash.hpp" />
+    <ClInclude Include="Mods\EnumerationLocateMemo.inc" />
+    <ClInclude Include="Mods\EnumerationLlid.inc" />
+    <ClInclude Include="Mods\EnumerationIndex.inc" />
+    <ClInclude Include="Mods\EnumerationFrameBudget.hpp" />
+    <ClInclude Include="Mods\EnumerationEnvironment.hpp" />
+    <ClInclude Include="Mods\EnumerationDrain.hpp" />
+    <ClInclude Include="Mods\EnumerationCandidateIndex.inc" />
+    <ClInclude Include="Mods\CacheStore.hpp" />
+    <ClInclude Include="Mods\EnumerationCache.hpp" />
+    <ClInclude Include="Mods\EnumerationBorrowedName.inc" />
+    <ClInclude Include="Mods\EnumerationBorrowedHooks.inc" />
+    <ClInclude Include="Mods\ExtendedRangeMod.hpp" />
+    <ClInclude Include="Mods\ExtendedRangeMode.hpp" />
+    <ClInclude Include="Mods\ExtraSongLists.hpp" />
+    <ClInclude Include="Mods\FretlessMod.hpp" />
+    <ClInclude Include="Mods\UpdateNoticeMod.hpp" />
+    <ClInclude Include="Mods\GameNotification.hpp" />
+    <ClInclude Include="Mods\GreenScreenWallMod.hpp" />
+    <ClInclude Include="Mods\GuitarSkeletons.hpp" />
+    <ClInclude Include="Mods\GuitarSpeak.hpp" />
+    <ClInclude Include="Mods\GuitarSpeakMod.hpp" />
+    <ClInclude Include="Mods\LaunchOnExternalMonitor.hpp" />
     <ClInclude Include="Mods\Loft.hpp" />
     <ClInclude Include="Mods\LoftMod.hpp" />
-    <ClInclude Include="Mods\EnumerationMod.hpp" />
-    <ClInclude Include="Mods\RemoveSkylineMod.hpp" />
-    <ClInclude Include="Mods\UltrawideMod.hpp" />
-    <ClInclude Include="Mods\UltrawideRRDim.hpp" />
-    <ClInclude Include="Mods\RemoveHeadstockMod.hpp" />
-    <ClInclude Include="Mods\RemoveLyricsMod.hpp" />
-    <ClInclude Include="Mods\ShowSongTimerMod.hpp" />
-    <ClInclude Include="Mods\NonStopPlayTimerMod.hpp" />
-    <ClInclude Include="Mods\VolumeDisplayMod.hpp" />
-    <ClInclude Include="Mods\RiffRepeaterMod.hpp" />
-    <ClInclude Include="Mods\AutoLoadProfileMod.hpp" />
-    <ClInclude Include="Mods\AlternativeSampleRateMod.hpp" />
-    <ClInclude Include="Mods\MidiMod.hpp" />
-    <ClInclude Include="Mods\GuitarSpeakMod.hpp" />
-    <ClInclude Include="Mods\SongPreviewsMod.hpp" />
-    <ClInclude Include="Mods\ScreenShotScoresMod.hpp" />
     <ClInclude Include="Mods\MicrophoneVolumeOverrideMod.hpp" />
-    <ClInclude Include="Mods\AllowAudioInBackgroundMod.hpp" />
+    <ClInclude Include="Mods\Midi.hpp" />
+    <ClInclude Include="Mods\MidiAsyncQueue.hpp" />
+    <ClInclude Include="Mods\MidiRouting.hpp" />
+    <ClInclude Include="Mods\MidiTuning.hpp" />
+    <ClInclude Include="Mods\MidiMod.hpp" />
+    <ClInclude Include="Mods\NonStopPlayTimerMod.hpp" />
+    <ClInclude Include="Mods\RainbowNotesMod.hpp" />
+    <ClInclude Include="Mods\RemoveFingerprintsMod.hpp" />
+    <ClInclude Include="Mods\RemoveHeadstockMod.hpp" />
+    <ClInclude Include="Mods\RemoveInlaysMod.hpp" />
+    <ClInclude Include="Mods\RemoveLaneMarkersMod.hpp" />
+    <ClInclude Include="Mods\RemoveLyricsMod.hpp" />
+    <ClInclude Include="Mods\RemoveSkylineMod.hpp" />
+    <ClInclude Include="Mods\SettingsMenuMod.hpp" />
+    <ClInclude Include="Mods\RiffRepeater.hpp" />
+    <ClInclude Include="Mods\RiffRepeaterMod.hpp" />
+    <ClInclude Include="Mods\ScoreAttackSpeedPolicy.hpp" />
+    <ClInclude Include="Mods\ScreenShotScoresMod.hpp" />
+    <ClInclude Include="Mods\ShowCurrentNoteMod.hpp" />
+    <ClInclude Include="Mods\ShowSongTimerMod.hpp" />
+    <ClInclude Include="Mods\FpsCounterMod.hpp" />
+    <ClInclude Include="Mods\FpsCounterReadout.hpp" />
+    <ClInclude Include="Mods\SongAccuracyMod.hpp" />
+    <ClInclude Include="Mods\SongPreviewsMod.hpp" />
+    <ClInclude Include="Mods\TrueTuning.hpp" />
+    <ClInclude Include="Mods\TwitchMod.hpp" />
     <ClInclude Include="Mods\TwoRTCBypassMod.hpp" />
-    <ClInclude Include="Mods\ExtendedRangeMod.hpp" />
-    <ClInclude Include="Mods\LaunchOnExternalMonitor.hpp" />
+    <ClInclude Include="Mods\MultiplayerInputModeMod.hpp" />
+    <ClInclude Include="Mods\VoiceOverControl.hpp" />
+    <ClInclude Include="Mods\VoiceOverControlMod.hpp" />
+    <ClInclude Include="Mods\VolumeControl.hpp" />
+    <ClInclude Include="Mods\PlayerMute.hpp" />
+    <ClInclude Include="Mods\HeldVolume.hpp" />
+    <ClInclude Include="Mods\LoopMute.hpp" />
+    <ClInclude Include="Mods\VolumeDisplayMod.hpp" />
+    <ClInclude Include="Mods\MetronomeMod.hpp" />
+    <ClInclude Include="Mods\MetronomeBeats.hpp" />
+    <ClInclude Include="Mods\MetronomeClickMixer.hpp" />
+    <ClInclude Include="Mods\MetronomeAudioHook.hpp" />
+    <ClInclude Include="Mods\MetronomeSongClock.hpp" />
+    <ClInclude Include="Mods\MetronomeWav.hpp" />
+    <ClInclude Include="Mods\MetronomeCountIn.hpp" />
+    <ClInclude Include="Mods\SongDatesMod.hpp" />
+    <ClInclude Include="Mods\InputGainMod.hpp" />
+    <ClInclude Include="Mods\SongSourceAuthorGroupsMod.hpp" />
+    <ClInclude Include="Mods\LiveHeaderBaselines.hpp" />
+    <ClInclude Include="Mods\LiveHeaderDatabase.hpp" />
+    <ClInclude Include="Mods\LiveHeaderEdits.hpp" />
+    <ClInclude Include="Mods\LiveHeaderSession.hpp" />
+    <ClInclude Include="Mods\LiveHeaderWatcher.hpp" />
+    <ClInclude Include="Mods\LiveHeadersMod.hpp" />
+    <ClInclude Include="Mods\SongAlbumGroups.hpp" />
+    <ClInclude Include="Mods\SongAlbumGroupsMod.hpp" />
+    <ClInclude Include="Mods\SongListSort.hpp" />
+    <ClInclude Include="Mods\SongTitleTies.hpp" />
+    <ClInclude Include="Mods\SongTitleTiesMod.hpp" />
+    <ClInclude Include="Mods\SongSources.hpp" />
+    <ClInclude Include="Mods\CustomSongBadgeMod.hpp" />
+    <ClInclude Include="Mods\MissedNoteDotsChart.hpp" />
+    <ClInclude Include="Mods\MissedNoteDotsMod.hpp" />
+    <ClInclude Include="Mods\GameFixesMod.hpp" />
+    <ClInclude Include="Mods\BothPlayersDisconnectedMod.hpp" />
+    <ClInclude Include="Mods\DetectionTweakerMod.hpp" />
+    <ClInclude Include="Mods\DetectionTweakerPolicy.hpp" />
+    <ClInclude Include="Mods\TuningLabelsMod.hpp" />
+    <ClInclude Include="Mods\DisconnectedTunerMod.hpp" />
+    <ClInclude Include="Mods\NonStopPlayLengthMod.hpp" />
+    <ClInclude Include="Mods\TuningSortMod.hpp" />
+    <ClInclude Include="Mods\TunerPitchFixMod.hpp" />
+    <ClInclude Include="Mods\BassDetectionThresholdMod.hpp" />
+    <ClInclude Include="Mods\ScoreAttackReturnMod.hpp" />
+    <ClInclude Include="Mods\OfficialSongs.hpp" />
+    <ClInclude Include="Mods\GuitarcadeTunerSkipMod.hpp" />
+    <ClInclude Include="Mods\SongDatesOfficial.inc" />
     <ClInclude Include="Framework\GamePhase.hpp" />
     <ClInclude Include="Framework\CommandCollisionDiagnostics.hpp" />
     <ClInclude Include="Framework\CommandRouter.hpp" />
     <ClInclude Include="Framework\CommandTypes.hpp" />
+    <ClInclude Include="Framework\SearchTypingGate.hpp" />
     <ClInclude Include="Framework\ConflictResolver.hpp" />
     <ClInclude Include="Framework\IMod.hpp" />
+    <ClInclude Include="Framework\HudRegistry.hpp" />
+    <ClInclude Include="Framework\MenuRegistry.hpp" />
     <ClInclude Include="Framework\MainThreadInbox.hpp" />
     <ClInclude Include="Framework\ModContext.hpp" />
     <ClInclude Include="Framework\ModRegistry.hpp" />
     <ClInclude Include="Framework\ResourceLedger.hpp" />
+    <ClInclude Include="Framework\HookWatchdog.hpp" />
+    <ClInclude Include="Framework\StallMonitor.hpp" />
+    <ClInclude Include="Framework\RenderThreadLog.hpp" />
+    <ClInclude Include="Framework\InputCapture.hpp" />
+    <ClInclude Include="DirectInputCapture.hpp" />
+    <ClInclude Include="DirectInputComposite.hpp" />
+    <ClInclude Include="Framework\CompositeGamepadPolicy.hpp" />
     <ClInclude Include="Framework\Framework.hpp" />
-    <ClInclude Include="Mods\Midi.hpp" />
-    <ClInclude Include="Mods\RiffRepeater.hpp" />
-    <ClInclude Include="Mods\TrueTuning.hpp" />
-    <ClInclude Include="Mods\VoiceOverControl.hpp" />
-    <ClInclude Include="Mods\VolumeControl.hpp" />
+    <ClInclude Include="Framework\DrawRegistry.hpp" />
+    <ClInclude Include="Framework\AudioInput.hpp" />
+    <ClInclude Include="Framework\DeviceEvents.hpp" />
+    <ClInclude Include="Framework\CacheFile.hpp" />
+    <ClInclude Include="Framework\NotificationSlot.hpp" />
+    <ClInclude Include="Framework\NotificationTypes.hpp" />
+    <ClInclude Include="Framework\UpdateNotice.hpp" />
+    <ClInclude Include="Framework\ShaderScan.hpp" />
+    <ClInclude Include="Framework\SettingsSchema.hpp" />
+    <ClInclude Include="Framework\SettingsStore.hpp" />
+    <ClInclude Include="Framework\KeyNames.hpp" />
+    <ClInclude Include="Framework\AtomicSharedPtr.hpp" />
+    <ClInclude Include="Framework\SettingsManifest.hpp" />
+    <ClInclude Include="Framework\GameVersion.hpp" />
+    <ClInclude Include="Framework\InstructionPatch.hpp" />
+    <ClInclude Include="Framework\ThreadExecutionPolicy.hpp" />
+    <ClInclude Include="Framework\TrampolinePolicy.hpp" />
+    <ClInclude Include="Framework\BootPatchBundlePolicy.hpp" />
+    <ClInclude Include="Framework\GameMemory.hpp" />
+    <ClInclude Include="Framework\GameMemoryDump.hpp" />
+    <ClInclude Include="Framework\ManagedPatchSet.hpp" />
+    <ClInclude Include="Framework\ProfilePatchPolicy.hpp" />
+    <ClInclude Include="SitePatchGroup.hpp" />
+    <ClInclude Include="SeptSites.hpp" />
+    <ClInclude Include="SiteText.hpp" />
     <ClInclude Include="NoteData.h" />
     <ClInclude Include="ObjectUtil.hpp" />
     <ClInclude Include="CC\Effects\ShuffleTonesEffect.hpp" />
@@ -495,13 +858,14 @@
     <ClInclude Include="QualityOfLife.hpp" />
     <ClInclude Include="Resolution.h" />
     <ClInclude Include="RSColor.h" />
+    <ClInclude Include="RsAsioFiles.hpp" />
     <ClInclude Include="Scrapped.hpp" />
+    <ClInclude Include="SongSession.hpp" />
     <ClInclude Include="SongTimer.hpp" />
     <ClInclude Include="SongTuning.hpp" />
     <ClInclude Include="stdafx.h" />
     <ClInclude Include="Tests.hpp" />
     <ClInclude Include="Tuning.h" />
-    <ClInclude Include="Twitch.hpp" />
     <ClInclude Include="VersioningStruct.h" />
     <ClInclude Include="VoiceOver.h" />
     <ClInclude Include="Wwise\Logging.hpp" />
@@ -537,50 +901,6 @@
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../../stdafx.h</PrecompiledHeaderFile>
     </ClCompile>
     <ClCompile Include="MemUtil.cpp" />
-    <ClCompile Include="SamplingProfiler.cpp" />
-    <ClCompile Include="FrameProfiler.cpp" />
-    <ClCompile Include="Mods\GuitarSkeletons.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\CollectColors.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\CustomSongTitles.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\ExtraSongLists.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\Enumeration.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\ExtendedRangeMode.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="Mods\GuitarSpeak.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClInclude Include="Mods\CollectColors.hpp" />
-    <ClInclude Include="Mods\GuitarSkeletons.hpp" />
-    <ClInclude Include="Mods\GuitarSpeak.hpp" />
-    <ClInclude Include="Mods\Enumeration.hpp" />
-    <ClInclude Include="Mods\ExtendedRangeMode.hpp" />
-    <ClInclude Include="Mods\CustomSongTitles.hpp" />
-    <ClInclude Include="Mods\ExtraSongLists.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Proxy.cpp" />
@@ -655,12 +975,21 @@
     <ClInclude Include="Lib\ImGUI\imstb_textedit.h" />
     <ClInclude Include="Lib\ImGUI\imstb_truetype.h" />
     <ClInclude Include="EngineString.hpp" />
+    <ClInclude Include="GameJson.hpp" />
+    <ClInclude Include="TuningLabelPolicy.hpp" />
+    <ClInclude Include="NonStopPlayLengthPolicy.hpp" />
+    <ClInclude Include="DetectionAccuracyPolicy.hpp" />
+    <ClInclude Include="DetectionSitePatch.hpp" />
+    <ClInclude Include="TuningPromptPolicy.hpp" />
     <ClInclude Include="MemUtil.hpp" />
-    <ClInclude Include="SamplingProfiler.hpp" />
     <ClInclude Include="FrameProfiler.hpp" />
+    <ClInclude Include="GameDumps.hpp" />
+    <ClInclude Include="SamplingProfiler.hpp" />
     <ClInclude Include="Offsets.hpp" />
     <ClInclude Include="Settings.hpp" />
     <ClInclude Include="AspectRatio.hpp" />
+    <ClInclude Include="BorderlessWindow.hpp" />
+    <ClInclude Include="DesktopModeRestore.hpp" />
     <ClInclude Include="StringState.h" />
   </ItemGroup>
   <ItemGroup>
@@ -779,6 +1108,7 @@
       <AdditionalDependencies>winmm.lib;Imagehlp.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <ImageHasSafeExceptionHandlers>
       </ImageHasSafeExceptionHandlers>
+
     </Link>
     <PostBuildEvent>
       <Command>
@@ -811,6 +1141,7 @@ IF EXIST "C:\Program Files (x86)\Steam\steamapps\common\Rocksmith2014" copy /Y "
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <ModuleDefinitionFile>xinput1_3.def</ModuleDefinitionFile>
       <AdditionalDependencies>winmm.lib;Imagehlp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+
     </Link>
     <PostBuildEvent>
       <Command>
@@ -843,6 +1174,7 @@ IF EXIST "C:\Program Files (x86)\Steam\steamapps\common\Rocksmith2014" copy /Y "
       <AdditionalLibraryDirectories>SDK Path\Lib</AdditionalLibraryDirectories>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
       <AdditionalDependencies>winmm.lib;Imagehlp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+
     </Link>
     <PostBuildEvent>
       <Command>IF EXIST "C:\Program Files (x86)\Steam\steamapps\common\Rocksmith2014" copy /Y "$(TargetPath)" "C:\Program Files (x86)\Steam\steamapps\common\Rocksmith2014\D3DX9_42.dll"</Command>
@@ -874,6 +1206,7 @@ IF EXIST "C:\Program Files (x86)\Steam\steamapps\common\Rocksmith2014" copy /Y "
       <AdditionalLibraryDirectories>SDK Path\Lib</AdditionalLibraryDirectories>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
       <AdditionalDependencies>winmm.lib;Imagehlp.lib;%(AdditionalDependencies)</AdditionalDependencies>
+
     </Link>
     <PostBuildEvent>
       <Command>IF EXIST "C:\Program Files (x86)\Steam\steamapps\common\Rocksmith2014" copy /Y "$(TargetPath)" "C:\Program Files (x86)\Steam\steamapps\common\Rocksmith2014\D3DX9_42.dll"</Command>
@@ -883,6 +1216,7 @@ IF EXIST "C:\Program Files (x86)\Steam\steamapps\common\Rocksmith2014" copy /Y "
       <Message>Copying to solution directory...</Message>
     </PostBuildEvent>
   </ItemDefinitionGroup>
+  <Import Project="ExternalMods.targets" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Target Name="GenerateGitVersionHeader" BeforeTargets="ClCompile;ResourceCompile">
     <Exec Command="git -C &quot;$(ProjectDir)..&quot; rev-parse HEAD 2&gt;NUL" Condition="'$(GitCommitHashFull)' == ''" ConsoleToMSBuild="true" StandardOutputImportance="Low" IgnoreExitCode="true">
@@ -895,6 +1229,21 @@ IF EXIST "C:\Program Files (x86)\Steam\steamapps\common\Rocksmith2014" copy /Y "
       <GitCommitHash Condition="'$(GitCommitHash)' == ''">unknown</GitCommitHash>
     </PropertyGroup>
     <WriteLinesToFile File="$(IntDir)GitVersion.h" Lines="#define RSMODS_GIT_HASH &quot;$(GitCommitHash)&quot;;#define RSMODS_GIT_HASH_FULL &quot;$(GitCommitHashFull)&quot;" Overwrite="true" />
+  </Target>
+  <!-- An unlisted .cpp never compiles, so a mod in it never registers and silently isn't there. The
+       wildcard lives inside a target on purpose: VS rewrites wildcard items, but leaves targets alone. -->
+  <Target Name="CheckAllSourcesListed" BeforeTargets="ClCompile">
+    <ItemGroup>
+      <_SourceOnDisk Include="**\*.cpp" Exclude="Lib\**;Framework\Tests\**;Mods\Tests\**;$(IntDir)**;$(ExternalModsExclude)" />
+      <!-- Full paths, because the project spells some paths with forward slashes. -->
+      <_UnlistedSource Include="@(_SourceOnDisk->'%(FullPath)')" />
+      <_UnlistedSource Remove="@(ClCompile->'%(FullPath)')" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_UnlistedText>@(_UnlistedSource, ', ')</_UnlistedText>
+      <_UnlistedText>$(_UnlistedText.Replace('$(MSBuildProjectDirectory)\', ''))</_UnlistedText>
+    </PropertyGroup>
+    <Error Condition="'$(_UnlistedText)' != ''" Text="Not listed in DLL.vcxproj, so never compiled: $(_UnlistedText). Add it with Build\New-Mod.ps1 (new mods) or Add &gt; Existing Item in Visual Studio." />
   </Target>
   <Target Name="ApplyGitVersionToLinker" BeforeTargets="ComputeLinkSwitches" DependsOnTargets="GenerateGitVersionHeader">
     <ItemGroup>

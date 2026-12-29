@@ -6,10 +6,7 @@ namespace JsonNumberHash {
 	namespace {
 		bool installed = false;
 
-		/// <summary>
-		/// Replaces the game's hash, which truncates the double to an integer and so puts every value in [n, n+1) in one bucket.
-		/// Equal doubles still hash equal: -0.0 is folded into 0.0 because they compare equal.
-		/// </summary>
+		// Hash fractional bits to avoid integer-truncation collisions; fold -0.0 into 0.0 for equality.
 		uint32_t __cdecl HashNumber(const double* value) {
 			double number = *value;
 			if (number == 0.0)
@@ -17,7 +14,8 @@ namespace JsonNumberHash {
 
 			uint64_t bits;
 			memcpy(&bits, &number, sizeof(bits));
-			bits ^= bits >> 33; // MurmurHash3 finalizer
+			// MurmurHash3 finalizer.
+			bits ^= bits >> 33;
 			bits *= 0xFF51AFD7ED558CCDull;
 			bits ^= bits >> 33;
 			bits *= 0xC4CEB9FE1A85EC53ull;
@@ -29,12 +27,12 @@ namespace JsonNumberHash {
 			__asm {
 				push ecx
 				push edx
-				push eax						// const double*
+				push eax
 				call HashNumber
 				add esp, 4
 				pop edx
 				pop ecx
-				ret								// Hash in EAX, same as the game's
+				ret
 			}
 		}
 
@@ -49,15 +47,22 @@ namespace JsonNumberHash {
 		}
 	}
 
-	void Install() {
+	bool Install() {
+		static bool hookedOnce = false;
 		if (installed)
-			return;
+			return hookedOnce;
 		installed = true;
+
+		constexpr unsigned char expected[] = { 0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x10 };
+		if (!MemUtil::MatchesBytes(Offsets::func_jsonNumberHash.Get(), expected)) {
+			LOG_ERROR("(JSON) JSON number hash site did not match the reviewed bytes, leaving the game's hash" << std::endl);
+			return false;
+		}
 
 		CRITICAL_SECTION* lock = *reinterpret_cast<CRITICAL_SECTION**>(Offsets::ptr_jsonNumberTableLock.Get());
 		uint8_t* table = *reinterpret_cast<uint8_t**>(Offsets::ptr_jsonNumberTable.Get());
 
-		// Numbers already in the table sit in the buckets of the old hash. Swap the hash and rebuild the table without letting anyone in between.
+		// Replace the hash and rehash existing entries atomically under the table lock.
 		if (lock)
 			EnterCriticalSection(lock);
 
@@ -68,8 +73,7 @@ namespace JsonNumberHash {
 			const uint32_t size = table ? *reinterpret_cast<uint32_t*>(table + 0x8) : 0;
 			const uint32_t buckets = table ? *reinterpret_cast<uint32_t*>(table + 0x24) : 0;
 			if (size != 0 && buckets != 0) {
-				// The rehash grows the buckets 8x and reinserts every number with the current hash, once the load factor is over the max.
-				// Force exactly one: half the current load triggers it, and the reinserts (which check again) see 1/8 of it.
+				// Halve the current load threshold to trigger one rehash; eightfold growth prevents recursion.
 				float& maxLoadFactor = *reinterpret_cast<float*>(table + 0x28);
 				const float savedMaxLoadFactor = maxLoadFactor;
 				maxLoadFactor = 0.5f * static_cast<float>(size) / static_cast<float>(buckets);
@@ -85,5 +89,7 @@ namespace JsonNumberHash {
 			LOG_INFO("(JSON) Replaced the JSON number hash" << std::endl);
 		else
 			LOG_ERROR("(JSON) Failed to replace the JSON number hash" << std::endl);
+		hookedOnce = hooked;
+		return hooked;
 	}
 }

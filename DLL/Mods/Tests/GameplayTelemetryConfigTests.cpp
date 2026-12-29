@@ -17,11 +17,11 @@ int main() {
     struct Cleanup {
         std::filesystem::path path;
         ~Cleanup() {
-            std::filesystem::remove(path / "RSMods.ini");
+            std::filesystem::remove(path / "telemetry-test.cfg");
             std::filesystem::remove(path);
         }
     } cleanup{directory};
-    const auto path = directory / "RSMods.ini";
+    const auto path = directory / "telemetry-test.cfg";
     const auto name = path.string();
     auto config = GameplayTelemetryConfig::Read(name.c_str());
     Check(!config.enabled && !config.verbose && !config.fileLoaded, "Missing INI defaults off in Debug and Release");

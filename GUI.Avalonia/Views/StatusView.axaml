@@ -1,0 +1,196 @@
+<UserControl
+    x:Class="RSMods.Views.StatusView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:md="https://github.com/whistyun/Markdown.Avalonia"
+    xmlns:vm="clr-namespace:RSMods.ViewModels"
+    xmlns:conv="clr-namespace:RSMods.Converters"
+    x:DataType="vm:StatusViewModel">
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <Grid Margin="32,28" MaxWidth="{StaticResource PageMaxWidth}" HorizontalAlignment="Stretch"
+          RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="18">
+            <TextBlock Classes="h1" Text="Folders and updates" />
+            <TextBlock Grid.Row="1" FontSize="15" TextWrapping="Wrap" Text="{Binding StatusMessage}"
+                       IsVisible="{Binding StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+            <Border Grid.Row="2" Classes="card">
+                <StackPanel Spacing="12">
+                    <Grid Classes="action" ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="2">
+                            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <TextBlock Classes="actionname" VerticalAlignment="Center" Text="Rocksmith folder" />
+                                <Button
+                                    Classes="buildbadge"
+                                    IsVisible="{Binding HasBuildBadge}"
+                                    Classes.supported="{Binding BuildBadge.StatusKey, FallbackValue='', Converter={x:Static conv:StringEqualsConverter.Instance}, ConverterParameter=supported}"
+                                    Classes.limited="{Binding BuildBadge.StatusKey, FallbackValue='', Converter={x:Static conv:StringEqualsConverter.Instance}, ConverterParameter=limited}"
+                                    Classes.unsupported="{Binding BuildBadge.StatusKey, FallbackValue='', Converter={x:Static conv:StringEqualsConverter.Instance}, ConverterParameter=unsupported}"
+                                    Classes.unknown="{Binding BuildBadge.StatusKey, FallbackValue='', Converter={x:Static conv:StringEqualsConverter.Instance}, ConverterParameter=unknown}"
+                                    AutomationProperties.Name="{Binding BuildBadge.AccessibleName, FallbackValue='Game build status'}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <Ellipse Classes="buildbadgedot" VerticalAlignment="Center" />
+                                        <TextBlock VerticalAlignment="Center" Text="{Binding BuildBadge.BadgeText, FallbackValue=''}" />
+                                    </StackPanel>
+                                    <Button.Flyout>
+                                        <Flyout Placement="BottomEdgeAlignedLeft">
+                                            <StackPanel MaxWidth="340" Spacing="8">
+                                                <StackPanel Spacing="2">
+                                                    <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding BuildBadge.BuildName, FallbackValue=''}" />
+                                                    <TextBlock Classes="muted" FontSize="12"
+                                                               IsVisible="{Binding BuildBadge.ReleaseDateText, FallbackValue='', Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                                               Text="{Binding BuildBadge.ReleaseDateText, FallbackValue=''}" />
+                                                </StackPanel>
+                                                <TextBlock TextWrapping="Wrap" FontSize="13" Text="{Binding BuildBadge.Guidance, FallbackValue=''}" />
+                                                <StackPanel Spacing="6" IsVisible="{Binding BuildBadge.ShowUnknownHash, FallbackValue=False}">
+                                                    <TextBlock Classes="muted" FontSize="11" FontFamily="Consolas, Menlo, monospace"
+                                                               TextWrapping="Wrap"
+                                                               Text="{Binding BuildBadge.UnknownHash, FallbackValue=''}" />
+                                                    <Button HorizontalAlignment="Left" Content="Copy hash"
+                                                            AutomationProperties.Name="Copy executable SHA-256 hash"
+                                                            Click="OnCopyBuildHashClick" />
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </Flyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </StackPanel>
+                            <TextBlock TextWrapping="Wrap" Text="{Binding RocksmithFolder, TargetNullValue='Resolving…'}" />
+                        </StackPanel>
+                        <Button
+                            AutomationProperties.Name="Set Rocksmith folder"
+                            Command="{Binding SetRocksmithFolderCommand}"
+                            Content="Change…" />
+                    </Grid>
+                    <Border Classes="divider" />
+                    <Grid Classes="action" ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="2">
+                            <TextBlock Classes="actionname" Text="Save folder" />
+                            <TextBlock TextWrapping="Wrap" Text="{Binding SavePathDisplay}" />
+                        </StackPanel>
+                        <Button
+                            AutomationProperties.Name="Set save folder"
+                            Command="{Binding SetSavePathCommand}"
+                            Content="Change…" />
+                    </Grid>
+                    <Border Classes="divider" />
+                    <Grid Classes="action" ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="2">
+                            <TextBlock Classes="actionname" Text="Debug log" />
+                            <TextBlock TextWrapping="Wrap" Text="Writes RSMods_debug.txt in the Rocksmith folder from the next game start. Turn it on before reporting a problem." />
+                        </StackPanel>
+                        <CheckBox
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="Write the RSMods debug log"
+                            IsChecked="{Binding DebugLogEnabled}"
+                            IsEnabled="{Binding HasRocksmithFolder}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- RSMods and its peer mods against their latest releases. The sidebar plaque lands here. -->
+            <Border Grid.Row="3" Classes="card" x:DataType="vm:ModUpdatesViewModel" DataContext="{Binding Updates}">
+                <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="Updates" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <ProgressBar Width="80" IsIndeterminate="True" IsVisible="{Binding IsLoading}" />
+                            <TextBlock VerticalAlignment="Center" Opacity="0.8" IsVisible="{Binding HasFailures}" Text="Couldn't reach GitHub for some of these." />
+                            <Button Command="{Binding RetryCommand}" Content="Retry" IsVisible="{Binding HasFailures}" />
+                        </StackPanel>
+                    </Grid>
+                    <Grid ColumnDefinitions="170,*,*,110" ColumnSpacing="12">
+                        <TextBlock Classes="eyebrow" Text="MOD" />
+                        <TextBlock Grid.Column="1" Classes="eyebrow" Text="INSTALLED" />
+                        <TextBlock Grid.Column="2" Classes="eyebrow" Text="LATEST" />
+                        <Border Grid.Column="3" Width="110" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ModUpdateRowViewModel">
+                                <StackPanel>
+                                    <Border Classes="divider" Margin="0,0,0,8" />
+                                    <Grid ColumnDefinitions="170,*,*,110" ColumnSpacing="12" Margin="0,0,0,8"
+                                          AutomationProperties.Name="{Binding AccessibleName}">
+                                        <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding Name}" />
+                                        <TextBlock Grid.Column="1" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding InstalledText}" />
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding LatestText}" />
+                                            <Border VerticalAlignment="Center" Background="{DynamicResource AccentBrush}" CornerRadius="6" Padding="8,2"
+                                                    IsVisible="{Binding UpdateAvailable}">
+                                                <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="White" Text="Update available" />
+                                            </Border>
+                                        </StackPanel>
+                                        <Button Grid.Column="3" Width="110" Command="{Binding OpenReleaseCommand}" Content="Release page"
+                                                IsVisible="{Binding HasReleasePage}" AutomationProperties.Name="{Binding Name, StringFormat='Open the {0} release page'}" />
+                                    </Grid>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- What's new: the latest published GitHub release. -->
+            <Border Grid.Row="4" Classes="card">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="12">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="10">
+                            <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="What's new" />
+                            <!-- Update badge: only when the published release is newer than this build. -->
+                            <Border
+                                VerticalAlignment="Center"
+                                Background="{DynamicResource AccentBrush}"
+                                CornerRadius="6" Padding="8,2"
+                                IsVisible="{Binding UpdateAvailable}">
+                                <TextBlock FontSize="11" FontWeight="SemiBold" Foreground="White" Text="Update available" />
+                            </Border>
+                            <TextBlock
+                                VerticalAlignment="Center" FontSize="12" Opacity="0.7"
+                                IsVisible="{Binding IsUpToDate}"
+                                Text="{Binding CurrentVersion, StringFormat='You’re on the latest version ({0})'}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <Button
+                                Classes="accent"
+                                Command="{Binding OpenReleaseCommand}"
+                                Content="Download update"
+                                IsVisible="{Binding UpdateAvailable}" />
+                            <Button
+                                Command="{Binding OpenReleaseCommand}"
+                                Content="View on GitHub"
+                                IsVisible="{Binding IsUpToDate}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Loading -->
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10" IsVisible="{Binding IsLoadingRelease}">
+                        <ProgressBar Width="120" IsIndeterminate="True" />
+                        <TextBlock VerticalAlignment="Center" Opacity="0.8" Text="Loading the latest release…" />
+                    </StackPanel>
+
+                    <!-- Error / retry -->
+                    <StackPanel Grid.Row="2" Spacing="10" IsVisible="{Binding HasReleaseError}">
+                        <TextBlock Opacity="0.8" TextWrapping="Wrap" Text="{Binding ReleaseError}" />
+                        <Button HorizontalAlignment="Left" Command="{Binding RetryReleaseCommand}" Content="Retry" />
+                    </StackPanel>
+
+                    <!-- A custom build with no release page of its own -->
+                    <TextBlock Grid.Row="2" Opacity="0.8" TextWrapping="Wrap" IsVisible="{Binding HasNoReleaseSource}" Text="{Binding NoReleaseSource}" />
+
+                    <!-- Release notes -->
+                    <Grid Grid.Row="3" RowDefinitions="Auto,Auto,*" RowSpacing="8" IsVisible="{Binding HasRelease}">
+                        <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding ReleaseTitle}" />
+                        <TextBlock
+                            Grid.Row="1"
+                            Opacity="0.6" FontSize="12"
+                            IsVisible="{Binding ReleasePublished, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                            Text="{Binding ReleasePublished, StringFormat='Released {0}'}" />
+                        <md:MarkdownScrollViewer Grid.Row="2" MaxHeight="360" Markdown="{Binding ReleaseNotes}" />
+                    </Grid>
+                </Grid>
+            </Border>
+    </Grid>
+    </ScrollViewer>
+</UserControl>

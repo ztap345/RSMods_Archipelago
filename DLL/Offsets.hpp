@@ -1,11 +1,61 @@
 #pragma once
 
 #include "VersioningStruct.h"
+#include "Framework/GameMemory.hpp"
 #include <vector>
 #include <cstddef>
 
 namespace Offsets {
+	// Initialize startup targets at module load, before Initialize runs.
+	extern VersioningStruct<uintptr_t> startupProfileTickSlot;
+	extern VersioningStruct<uintptr_t> startupProfileTick;
+	extern VersioningStruct<uintptr_t> startupProfileFlowSlot;
+	extern VersioningStruct<uintptr_t> startupProfileFlow;
+	extern VersioningStruct<uintptr_t> startupProfileLoadedSlot;
+	extern VersioningStruct<uintptr_t> startupProfileLoaded;
+	extern VersioningStruct<uintptr_t> startupConfigBoolSlot;
+	extern VersioningStruct<uintptr_t> startupConfigBool;
+	extern VersioningStruct<uintptr_t> startupGameService;
+	extern VersioningStruct<uintptr_t> startupConnectSingleton;
+	extern VersioningStruct<uintptr_t> startupConnectVtable;
+	extern VersioningStruct<uintptr_t> startupConnectSelect;
+	extern VersioningStruct<uintptr_t> startupSelectorCall;
+	extern VersioningStruct<uintptr_t> startupStartSelector;
+	extern VersioningStruct<uintptr_t> startupConnectBegin;
+	extern VersioningStruct<uintptr_t> startupTitleVtable;
+	extern VersioningStruct<uintptr_t> startupTitleTick;
+	extern VersioningStruct<uintptr_t> startupArmWarning;
+	extern VersioningStruct<uintptr_t> startupSaveProfile;
+	extern VersioningStruct<uintptr_t> startupSignInFlowComplete;
+	extern VersioningStruct<uintptr_t> startupGetInputMode;
+	extern VersioningStruct<uintptr_t> startupSetInputMode;
+	extern VersioningStruct<uintptr_t> startupDefaultInputMode;
+	extern VersioningStruct<uintptr_t> startupProfileContinuation;
+	extern VersioningStruct<uintptr_t> startupHandlerTail;
+	extern VersioningStruct<uintptr_t> startupIntroTableEntry;
+	extern VersioningStruct<uintptr_t> startupIntroStateZero;
+	extern VersioningStruct<uintptr_t> startupIntroCleanup;
+	extern VersioningStruct<uintptr_t> startupUnspawnEntity;
+	extern VersioningStruct<uintptr_t> startupIntegrateRootStage;
+	extern VersioningStruct<uintptr_t> startupSplashCheck;
+	extern VersioningStruct<uintptr_t> startupSplashSite;
+	extern VersioningStruct<uintptr_t> startupSplashResume;
+	extern VersioningStruct<uintptr_t> startupPreLoadClickVtable;
+
+	// Gamebryo NiTexture global list and source-texture vtables (Sept 2022 fixed VA, LNP module-relative).
+	extern VersioningStruct<uintptr_t> niTextureListHead;
+	extern VersioningStruct<uintptr_t> niTextureListCs;
+	extern VersioningStruct<uintptr_t> niSourceTextureVt54;
+	extern VersioningStruct<uintptr_t> niSourceTextureVt50;
+	extern VersioningStruct<uintptr_t> niRendDataVt;
+	extern VersioningStruct<uintptr_t> tunerManagerGlobal;
 	extern uintptr_t baseHandle; // Beginning of Rocksmith
+
+	// An offset from the start of Rocksmith as an address GameMemory reads, where a static pointer chain begins.
+	inline Framework::GameAddress GameAddressOf(uintptr_t offset) {
+		return static_cast<Framework::GameAddress>(baseHandle + offset);
+	}
+
 	inline VersioningStruct<uintptr_t> baseEnd; // End of Rocksmith
 
 	// Loft Settings
@@ -13,13 +63,9 @@ namespace Offsets {
 	extern std::vector<unsigned int> ptr_loft_nearOffsets;
 	extern std::vector<unsigned int> ptr_loft_farOffsets;
 
-	// Current Tuning
-	inline VersioningStruct<uintptr_t> ptr_tuning;
-
 	// Ultrawide: Riff Repeater post-effects state substitution (Mods/UltrawideRRDim.cpp).
-	inline VersioningStruct<uintptr_t> hook_loftPostFxSetState;   // CALL rel32 inside the loft manager's "set state"
-	inline VersioningStruct<uintptr_t> func_loftPostFxSetState;   // The loft post-effects manager's "set state", the call's target
-	extern std::vector<unsigned int> ptr_tuningOffsets;
+	inline VersioningStruct<uintptr_t> hook_loftPostFxSetState;   // Relative call that updates the loft effects
+	inline VersioningStruct<uintptr_t> func_loftPostFxSetState;   // Target of the post-effects call
 
 	// True Tuning
 	inline VersioningStruct<uintptr_t> ptr_trueTuning;
@@ -36,6 +82,14 @@ namespace Offsets {
 	inline VersioningStruct<uintptr_t> ptr_tunerTickSlot;
 	inline VersioningStruct<uintptr_t> func_tunerTick;
 	inline VersioningStruct<uintptr_t> func_resolveGuitarClass;
+	inline VersioningStruct<uintptr_t> func_playerRoute;
+	inline VersioningStruct<uintptr_t> func_hasTuningChanged;
+	inline VersioningStruct<uintptr_t> func_resolveCurrentTuning;
+	inline VersioningStruct<uintptr_t> func_hasCentsOffsetChanged;
+	inline VersioningStruct<uintptr_t> func_resolvePreviousTuning;
+	inline VersioningStruct<uintptr_t> func_needsTuner;
+	inline VersioningStruct<uintptr_t> func_resolveTuningCompleted;
+	inline VersioningStruct<uintptr_t> ptr_scoreAttackTuningCompletedCall;
 	extern std::vector<unsigned int> ptr_tuningTextOffsets;
 
 	// Current Note (Midi value: https://djip.co/w/wp-content/uploads/drupal/blog/logic-midi-note-numbers.png | 0 - 96 are used in Rocksmith).
@@ -88,20 +142,11 @@ namespace Offsets {
 	extern const char* patch_ListNumbers;
 	extern const char* patch_SprintfArgs;
 
-	// Non-Stop Play: extra song lists (Mods/ExtraSongLists.cpp)
-	inline VersioningStruct<uintptr_t> ptr_songListService;				// Static Memory | Song list service; +0x10 holds the song lists object, whose +0x0C is the array of lists
+	// Non-Stop Play: extra song lists (Mods/ExtraSongLists.cpp). The service's +0x10 holds the song lists object.
+	inline VersioningStruct<uintptr_t> ptr_songListService;
 	inline VersioningStruct<uintptr_t> ptr_nspSongListIdsLoop, ptr_nspSongListIdsLoopTop, ptr_nspSongListIdsLoopExit;
 	inline VersioningStruct<uintptr_t> ptr_nspSongListLabelsLoop, ptr_nspSongListLabelsLoopTop, ptr_nspSongListLabelsLoopExit;
 	inline VersioningStruct<uintptr_t> ptr_nspPoolSongListSwitch, ptr_nspPoolDispatch, ptr_nspPoolSongList, ptr_nspPoolEmpty;
-
-	// Disable Controllers
-	inline VersioningStruct<uintptr_t> hookAddr_DirectInput8, hookBackAddr_DirectInput8;
-	inline VersioningStruct<uintptr_t> xinputModule;
-	inline VersioningStruct<uintptr_t> xinputEnable;
-
-	// Multiplayer
-	inline VersioningStruct<uintptr_t> ptr_multiplayer;
-	extern std::vector<unsigned int> ptr_multiplayerOffsets;
 
 	void Initialize();
 
@@ -112,21 +157,30 @@ namespace Offsets {
 	extern std::vector<unsigned int> ptr_currentMenuOffsets; // But the offsets stay the same, hurray!
 	extern std::vector<unsigned int> ptr_preMainMenuOffsets;
 
-	// Timer
-	inline VersioningStruct<uintptr_t> ptr_timer;
-	extern std::vector<unsigned int> ptr_timerBaseOffsets;
-	inline VersioningStruct<uintptr_t> ptr_timerRare;
-	extern std::vector<unsigned int> ptr_timerRareOffsets;
-
-	// Grey Out Note Timer
-	inline VersioningStruct<uintptr_t> ptr_greyOutNoteTimer;
-	extern std::vector<unsigned int> ptr_greyOutNoteTimerOffsets;
+	// Active song session
+	inline VersioningStruct<uintptr_t> ptr_sessionRoot;
+	inline VersioningStruct<uintptr_t> ptr_songPlayerVTable;
+	inline VersioningStruct<uintptr_t> ptr_learnASongPlayerVTable;
+	inline VersioningStruct<uintptr_t> ptr_scoreAttackPlayerVTable;
+	inline VersioningStruct<uintptr_t> ptr_lessonPlayerVTable;
+	inline VersioningStruct<uintptr_t> ptr_multiplayerSessionVTable;
+	inline VersioningStruct<uintptr_t> ptr_multiplayerLearnASongVTable;
+	inline VersioningStruct<uintptr_t> ptr_multiplayerHeadToHeadVTable;
+	inline VersioningStruct<uintptr_t> ptr_multiplayerDuetVTable;
+	inline VersioningStruct<uintptr_t> ptr_learnASongCountersVTable;
+	inline VersioningStruct<uintptr_t> ptr_scoreAttackCountersVTable;
+	inline VersioningStruct<uintptr_t> ptr_timeStretchComponentVTable;
 
 	// Song Speed (Riff Repeater Speed! Not Scroll Speed)
 	inline VersioningStruct<uintptr_t> ptr_previewName;
 	extern std::vector<unsigned int> ptr_previewNameOffsets;
 	inline VersioningStruct<uintptr_t> ptr_timeStretchCalculations;
 	inline VersioningStruct<uintptr_t> ptr_timeStretchCalculationsJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_scoreAttackEligibilityCall;
+	inline VersioningStruct<uintptr_t> ptr_scoreAttackOnPlayFinished;
+	inline VersioningStruct<uintptr_t> ptr_learnASongMasteryCall;
+	inline VersioningStruct<uintptr_t> ptr_learnASongMasteryWriter;
+	inline VersioningStruct<uintptr_t> ptr_learnASongMasteryResume;
 
 	// Selected Profile Name
 	inline VersioningStruct<uintptr_t> ptr_selectedProfileName;
@@ -151,9 +205,6 @@ namespace Offsets {
 	extern std::vector<unsigned int> ptr_colorBlindModeOffsets;
 
 	// Twitch Mods
-	inline VersioningStruct<uintptr_t> ptr_currentNoteStreak;
-	extern std::vector<unsigned int> ptr_currentNoteStreakLASOffsets;
-	extern std::vector<unsigned int> ptr_currentNoteStreakSAOffsets;
 	inline VersioningStruct<uintptr_t> ptr_wavyNotesHook;
 	inline VersioningStruct<uintptr_t> ptr_wavyNotesJmpBck;
 
@@ -181,17 +232,144 @@ namespace Offsets {
 	inline VersioningStruct<uintptr_t> ptr_AdvancedDisplayCrashJmpBck;
 	inline VersioningStruct<uintptr_t> ptr_PortAudioInCrash; 
 	inline VersioningStruct<uintptr_t> ptr_AdditionalAudioDevicesCrash;
+	inline VersioningStruct<uintptr_t> ptr_AudioExclusivityWarningCases;
+	inline VersioningStruct<uintptr_t> ptr_AudioExclusivityWarningExit;
 	inline VersioningStruct<uintptr_t> ptr_ModdedPtrCrashFix;
 	inline VersioningStruct<uintptr_t> ptr_ControllerAxisBounds;
 	inline VersioningStruct<uintptr_t> ptr_ControllerAxisBoundsJmpBck;
 	inline VersioningStruct<uintptr_t> ptr_InvalidInputTreeRootCheck;
 	inline VersioningStruct<uintptr_t> ptr_InvalidInputTreeRootJmpBck;
 	inline VersioningStruct<uintptr_t> ptr_InvalidInputTreeRootEmptyJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_indexKeyStringTable;
+	inline VersioningStruct<uintptr_t> ptr_jsonFindByPath;
+	inline VersioningStruct<uintptr_t> ptr_jsonFindByPathJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_jsonResolveByPath;
+	inline VersioningStruct<uintptr_t> ptr_jsonResolveByPathJmpBck;
+
+	// Lyrics glyph count
+	inline VersioningStruct<uintptr_t> ptr_lyricsGlyphCountConstructor;
+	inline VersioningStruct<uintptr_t> ptr_lyricsGlyphCountReset;
+	inline VersioningStruct<uintptr_t> ptr_lyricsGlyphCountAdd;
+	inline VersioningStruct<uintptr_t> ptr_lyricsGlyphCountPositions;
+	inline VersioningStruct<uintptr_t> ptr_lyricsGlyphCountTexCoords0;
+	inline VersioningStruct<uintptr_t> ptr_lyricsGlyphCountTexCoords1;
+	inline VersioningStruct<uintptr_t> ptr_lyricsGlyphCountIndices;
+	inline VersioningStruct<uintptr_t> ptr_lyricsGlyphCountIndexLoopStart;
+	inline VersioningStruct<uintptr_t> ptr_lyricsGlyphCountIndexLoop;
+
+	// Hand shape chord repeats on song load
+	inline VersioningStruct<uintptr_t> ptr_handShapeScan;
+	inline VersioningStruct<uintptr_t> ptr_handShapeScanJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_handShapeRepeatLoop;
+	inline VersioningStruct<uintptr_t> ptr_handShapeNext;
+
+	// Splitting hand shapes at anchor starts on song load
+	inline VersioningStruct<uintptr_t> ptr_splitSpanLoop;
+	inline VersioningStruct<uintptr_t> ptr_splitSpanLoopJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_splitSpanLoopDone;
+
+	// Per frame lyrics glyph walk
+	inline VersioningStruct<uintptr_t> ptr_lyricsGlyphWalk;
+	inline VersioningStruct<uintptr_t> ptr_lyricsGlyphWalkJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_lyricsGlyphWalkDone;
+
+	// Anchor phrase starts on song load
+	inline VersioningStruct<uintptr_t> ptr_anchorPhraseStarts;
+	inline VersioningStruct<uintptr_t> ptr_anchorPhraseStartsJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_anchorPhraseStartsDone;
+
+	// 10000 second limit on the anchor end search on song load
+	inline VersioningStruct<uintptr_t> ptr_anchorEndSearchLimit;
+	inline VersioningStruct<uintptr_t> ptr_lastPhraseEndLimit;
+
+	// Anchor zone lookup during play
+	inline VersioningStruct<uintptr_t> ptr_anchorZoneWalkA;
+	inline VersioningStruct<uintptr_t> ptr_anchorZoneWalkAJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_anchorZoneWalkAEmpty;
+	inline VersioningStruct<uintptr_t> ptr_anchorZoneWalkADone;
+	inline VersioningStruct<uintptr_t> ptr_anchorZoneWalkB;
+	inline VersioningStruct<uintptr_t> ptr_anchorZoneWalkBJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_anchorZoneWalkBEmpty;
+	inline VersioningStruct<uintptr_t> ptr_anchorZoneWalkBDone;
+
+	// Preroll anchor lookup during play
+	inline VersioningStruct<uintptr_t> ptr_prerollNoteSearch;
+	inline VersioningStruct<uintptr_t> ptr_prerollNoteSearchJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_prerollAnchorFound;
+	inline VersioningStruct<uintptr_t> ptr_prerollNextAnchor;
+
+	// Per phrase iteration difficulty caches
+	inline VersioningStruct<uintptr_t> ptr_phraseDifficultyCompute;
+	inline VersioningStruct<uintptr_t> ptr_ddFillPhraseDifficulties;
+	inline VersioningStruct<uintptr_t> ptr_ddGetPhraseDifficulty;
+	inline VersioningStruct<uintptr_t> ptr_ddResolvePhraseDifficulty;
+	inline VersioningStruct<uintptr_t> ptr_ddConstructed;
+	inline VersioningStruct<uintptr_t> ptr_ddConstructedJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_saFillPhraseDifficulties;
+	inline VersioningStruct<uintptr_t> ptr_saGetPhraseDifficulty;
+	inline VersioningStruct<uintptr_t> ptr_saConstructed;
+	inline VersioningStruct<uintptr_t> ptr_saConstructedJmpBck;
+
+	// Phrase banner limit
+	inline VersioningStruct<uintptr_t> ptr_phraseBannerBuild;
+	inline VersioningStruct<uintptr_t> ptr_phraseBannerBuildLimitJump;
+	inline VersioningStruct<uintptr_t> ptr_phraseBannerWriteAllPhrases;
+	inline VersioningStruct<uintptr_t> ptr_phraseBannerWritePhraseHeight;
+	inline VersioningStruct<uintptr_t> ptr_phraseBannerWritePhraseState;
+	inline VersioningStruct<uintptr_t> ptr_phraseBannerRender;
+	inline VersioningStruct<uintptr_t> ptr_phraseBannerScreenWidth;
+
+	// Anchor pass on song load
+	inline VersioningStruct<uintptr_t> ptr_anchorPassPhraseScan;
+	inline VersioningStruct<uintptr_t> ptr_anchorPassPhraseScanJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_anchorPassPhraseScanDone;
+	inline VersioningStruct<uintptr_t> ptr_anchorPassPhraseScanDoneJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_anchorPassNoteScan;
+	inline VersioningStruct<uintptr_t> ptr_anchorPassNoteScanJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_anchorPassNoteScanDone;
+	inline VersioningStruct<uintptr_t> ptr_anchorPassNoteScanDoneJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_anchorPassLookahead;
+	inline VersioningStruct<uintptr_t> ptr_anchorPassLookaheadJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_anchorPassRemoveAnchor;
+	inline VersioningStruct<uintptr_t> ptr_anchorPassLookaheadDone;
+	inline VersioningStruct<uintptr_t> ptr_anchorPassLookaheadDoneJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_anchorPassSkipBeforePhrase;
+	inline VersioningStruct<uintptr_t> ptr_anchorPassSkipAfterPhrase;
+	inline VersioningStruct<uintptr_t> ptr_anchorPassSkipAtPhraseEnd;
+	inline VersioningStruct<uintptr_t> ptr_anchorPassAnchorLoopNext;
+	// Chart prep pass on song load
+	inline VersioningStruct<uintptr_t> ptr_chartPrepAnchors;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepAnchorsJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepAnchorsDone;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepAnchorsDoneJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepNoteAnchors;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepNoteAnchorsJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepNoteAnchorsDone;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepNoteAnchorsDoneJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepEmptyLoop;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepEmptyLoopJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepEmptyLoopDone;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepNoteShapes;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepNoteShapesJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepNoteShapesDone;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepNoteShapesDoneJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepNoteLinks;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepNoteLinksJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepNoteLinksDone;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepNoteLinksDoneJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepSpans;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepSpansJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepSpansDone;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepSpansDoneJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepSections;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepSectionsJmpBck;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepSectionsDone;
+	inline VersioningStruct<uintptr_t> ptr_chartPrepSectionsDoneJmpBck;
 
 	// Audio In Background
-	inline VersioningStruct<uintptr_t> func_FocusLostEvent;
 	inline VersioningStruct<uintptr_t> ptr_IsWindowInFocus;
 	inline VersioningStruct<uintptr_t> ptr_WindowNotInFocusValue;
+	inline VersioningStruct<uintptr_t> patch_FocusLostPauseCall;
 
 	// Lua Hijack
 		// Gamebryo Game Engine
@@ -270,30 +448,14 @@ namespace Offsets {
 	inline VersioningStruct<uintptr_t> func_playnextTrim;
 	inline VersioningStruct<uintptr_t> func_profileSongs;
 
-	// Fast DLC enumeration
-	inline VersioningStruct<uintptr_t> ptr_dlcServiceTickSlot;
-	inline VersioningStruct<uintptr_t> func_dlcServiceTick;
-	inline VersioningStruct<uintptr_t> func_dlcServiceLoadTick;
-	inline VersioningStruct<uintptr_t> func_dlcScanInstallNext;
-	inline VersioningStruct<uintptr_t> func_dlcScanQueueRemoveLast;
-	inline VersioningStruct<uintptr_t> func_fileExistsCheck;
-	inline VersioningStruct<uintptr_t> ptr_packageList;
-	inline VersioningStruct<uintptr_t> ptr_packageLoadQueue;
-	inline VersioningStruct<uintptr_t> ptr_dlcInstallRegisterCall;
-	inline VersioningStruct<uintptr_t> func_registerPackage;
-	inline VersioningStruct<uintptr_t> ptr_packageShaderScanCall;
-	inline VersioningStruct<uintptr_t> func_packageShaderScan;
-	inline VersioningStruct<uintptr_t> ptr_dlcBannerCall;
-	inline VersioningStruct<uintptr_t> func_showBanner;
-	inline VersioningStruct<uintptr_t> ptr_assetLoaderStepCall;
-	inline VersioningStruct<uintptr_t> func_assetLoaderStep;
-
-	// Non-Exclusive Fullscreen: the renderer, and its current display flags (0x80 non-exclusive fullscreen, 0x04 exclusive fullscreen)
+	// Non-Exclusive Fullscreen: the renderer and the offset of its display flags (0x80 non-exclusive, 0x04 exclusive).
 	inline VersioningStruct<uintptr_t> ptr_renderer;
 	inline constexpr unsigned int rendererDisplayFlagsOffset = 0x910;
+	// The renderer's IDirect3DDevice9*, and the instruction that passes its address to CreateDevice.
+	inline VersioningStruct<uintptr_t> ptr_rendererDeviceSite;
+	inline constexpr unsigned int rendererDeviceOffset = 0x15C;
 
-	// MonoToStereoChannel: the audio input's stereo to mono conversions (used when a stereo input device is opened as mono, they keep the left channel),
-	// and the Rocksmith.ini settings as the game loaded them (MonoToStereoChannel at +0x10)
+	// MonoToStereoChannel: the audio input's stereo-to-mono conversions, and the loaded Rocksmith.ini settings.
 	inline VersioningStruct<uintptr_t> func_stereoToMono8;
 	inline VersioningStruct<uintptr_t> func_stereoToMono16;
 	inline VersioningStruct<uintptr_t> func_stereoToMono32;
@@ -301,12 +463,83 @@ namespace Offsets {
 	inline VersioningStruct<uintptr_t> ptr_iniSettings;
 	inline constexpr unsigned int iniSettingsMonoToStereoChannelOffset = 0x10;
 
-	// Runtime data.
-	inline uintptr_t runtimeVersionStructValue;
+	inline VersioningStruct<uintptr_t> enumAnchorAppsRead;
+	inline VersioningStruct<uintptr_t> enumAnchorContentRead;
+	inline VersioningStruct<uintptr_t> enumBannerStringDestroy;
+	inline VersioningStruct<uintptr_t> enumDeep49E105;
+	inline VersioningStruct<uintptr_t> enumDeep8DC12D;
+	inline VersioningStruct<uintptr_t> enumInner49DAB2;
+	inline VersioningStruct<uintptr_t> enumLlidSearchCall;
+	inline VersioningStruct<uintptr_t> enumMapperHash;
+	inline VersioningStruct<uintptr_t> enumMapperHashCall0;
+	inline VersioningStruct<uintptr_t> enumMapperHashCall1;
+	inline VersioningStruct<uintptr_t> enumMenuReady;
+	inline VersioningStruct<uintptr_t> enumNameSplitPush;
+	inline VersioningStruct<uintptr_t> enumStageDuplicateCreate;
+	inline VersioningStruct<uintptr_t> enumStageDuplicateHit;
+	inline VersioningStruct<uintptr_t> enumStageDuplicateStart;
+	inline VersioningStruct<uintptr_t> enumStageInsert;
+	inline VersioningStruct<uintptr_t> enumStageInsertNonDlc;
+	inline VersioningStruct<uintptr_t> enumStageIntern;
+	inline VersioningStruct<uintptr_t> enumStageInternCall;
+	inline VersioningStruct<uintptr_t> enumStageInternLock;
+	inline VersioningStruct<uintptr_t> enumStagePackages;
+	inline VersioningStruct<uintptr_t> enumStageReleaseEnd;
+	inline VersioningStruct<uintptr_t> enumStageReleaseStart;
+	inline VersioningStruct<uintptr_t> enumStageRemove;
+	inline VersioningStruct<uintptr_t> enumStageTeardown;
+	inline VersioningStruct<uintptr_t> func_dlcInstallContentPackage;
+	inline VersioningStruct<uintptr_t> func_dlcScanInstallNext;
+	inline VersioningStruct<uintptr_t> func_dlcScanQueueRemoveLast;
+	inline VersioningStruct<uintptr_t> func_dlcServiceLoadTick;
+	inline VersioningStruct<uintptr_t> func_dlcServiceTick;
+	inline VersioningStruct<uintptr_t> func_enumDiagStub;
+	inline VersioningStruct<uintptr_t> func_enumInflate;
+	inline VersioningStruct<uintptr_t> func_enumInternRelease;
+	inline VersioningStruct<uintptr_t> func_enumLlid;
+	inline VersioningStruct<uintptr_t> func_enumNameHash;
+	inline VersioningStruct<uintptr_t> func_enumNameSplitShim;
+	inline VersioningStruct<uintptr_t> func_enumOpen;
+	inline VersioningStruct<uintptr_t> func_enumReadEntry;
+	inline VersioningStruct<uintptr_t> func_enumReadIndex;
+	inline VersioningStruct<uintptr_t> func_fileExistsCheck;
+	inline VersioningStruct<uintptr_t> func_mapperHashChar;
+	inline VersioningStruct<uintptr_t> func_mapperHashLength;
+	inline VersioningStruct<uintptr_t> func_mapperHashMemset;
+	inline VersioningStruct<uintptr_t> func_packageShaderScan;
+	inline VersioningStruct<uintptr_t> func_psarcDestructor;
+	inline VersioningStruct<uintptr_t> func_psarcExists;
+	inline VersioningStruct<uintptr_t> func_psarcLocate;
+	inline VersioningStruct<uintptr_t> func_psarcNormalise;
+	inline VersioningStruct<uintptr_t> func_psarcTocFind;
+	inline VersioningStruct<uintptr_t> func_registerPackage;
+	inline VersioningStruct<uintptr_t> func_securityCheckCookie;
+	inline VersioningStruct<uintptr_t> func_showBanner;
+	inline VersioningStruct<uintptr_t> ptr_assetLoaderStepCall;
+	inline VersioningStruct<uintptr_t> func_assetLoaderStep;
+	inline VersioningStruct<uintptr_t> func_vfsBackendOpen;
+	inline VersioningStruct<uintptr_t> func_vfsCopyContainer;
+	inline VersioningStruct<uintptr_t> func_vfsSort;
+	inline VersioningStruct<uintptr_t> func_vfsSortPredicate;
+	inline VersioningStruct<uintptr_t> ptr_dlcBannerCall;
+	inline VersioningStruct<uintptr_t> ptr_dlcInstallRegisterCall;
+	inline VersioningStruct<uintptr_t> ptr_dlcOwnershipService;
+	inline VersioningStruct<uintptr_t> ptr_dlcServiceTickSlot;
+	inline VersioningStruct<uintptr_t> ptr_enumNameHashCall;
+	inline VersioningStruct<uintptr_t> ptr_enumOpenCall;
+	inline VersioningStruct<uintptr_t> ptr_enumReadIndexCall;
+	inline VersioningStruct<uintptr_t> ptr_mapperHashStrides;
+	inline VersioningStruct<uintptr_t> ptr_packageList;
+	inline VersioningStruct<uintptr_t> ptr_packageLoadQueue;
+	inline VersioningStruct<uintptr_t> ptr_packageShaderScanCall;
+	inline VersioningStruct<uintptr_t> ptr_psarcVtable;
+	inline VersioningStruct<uintptr_t> ptr_securityCookie;
 
-	extern std::vector<unsigned int> ptr_noteDataOffsets;
-	extern std::vector<unsigned int> ptr_scoreAttackNoteDataOffsets;
+	// Wwise's PortAudio output callback: copies the next rendered slot of Wwise's output ring into the device buffer.
+	inline VersioningStruct<uintptr_t> func_wwiseOutputCallback;
 
-	inline VersioningStruct<uintptr_t> ptr_noteData;
-	inline VersioningStruct<uintptr_t> ptr_scoreAttackNoteData;
+	// Song release dates: package mount, song entry builder, Score Attack entry, game string formatter.
+	inline VersioningStruct<uintptr_t> hookAddr_SongDatesMount, hookAddr_SongDatesBuilder, hookAddr_SongDatesScoreAttack;
+	inline VersioningStruct<uintptr_t> hookBackAddr_SongDatesMount, hookBackAddr_SongDatesBuilder, hookBackAddr_SongDatesScoreAttack;
+	inline VersioningStruct<uintptr_t> func_SongDatesFormat;
 };

@@ -14,6 +14,7 @@ class GameplayTelemetryMod : public Framework::IMod {
 public:
     MOD_ID(GameplayTelemetryMod)
 
+    Framework::SettingDefs Settings() const override;
     bool IsEnabled(const Framework::ModContext&) const override;
 
     void OnInitialize(Framework::ModContext&) override;

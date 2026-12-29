@@ -1,22 +1,32 @@
 #include "../stdafx.h"
 #include "EnumerationDrain.hpp"
+#include "EnumerationMod.hpp"
+#include "EnumerationWatchPolicy.hpp"
+#include "../EngineString.hpp"
+#include "../GameFolderPath.hpp"
+#include "../LnpSiteCheck.hpp"
+#include "UltrafastLoadMod.hpp"
+#include "EnumerationFrameBudget.hpp"
+#include "LazyVfs.hpp"
 #include "AssetLoadDrain.hpp"
+#include "UplayLoginMod.hpp"
 #include "EnumerationEnvironment.hpp"
-#include "../SamplingProfiler.hpp"
+#include "EnumerationPreparation.hpp"
+#include "../Framework/ShaderScan.hpp"
+#include "EnumerationCache.hpp"
+#include "EnumerationOwnership.hpp"
+#include "EnumerationPackageFilter.hpp"
+#include "EnumerationBootPriority.hpp"
 #include <algorithm>
 #include <atomic>
 #include <intrin.h>
 #include <memory>
+#include <set>
 #include <string_view>
 
 namespace {
-	// The DLC service object, as its tick and install step use it.
-	//   +0x04 request     set to ask for a scan. The tick runs the scan setup while request and enabled are set, and clears it if the setup started a scan.
-	//   +0x05 enabled
-	//   +0x06 installing  The install step installs while this is set, and clears it once the queue is empty.
-	//   +0xD0 load slot   The package the load step is loading, 0 when free.
-	//   +0xDC first tick  Set by the first tick.
-	//   +0xE0/+0xE4       Scan queue: begin/end of a vector of 24 byte strings. The install step installs from the back.
+	// DLC service: +0x04 request, +0x05 enabled, +0x06 installing, +0xD0 load slot.
+	// +0xDC first tick; +0xE0/+0xE4 queue begin/end, consumed from the back.
 	constexpr unsigned int off_request = 0x04;
 	constexpr unsigned int off_enabled = 0x05;
 	constexpr unsigned int off_installing = 0x06;
@@ -26,10 +36,10 @@ namespace {
 	constexpr unsigned int off_queueEnd = 0xE4;
 	constexpr unsigned int queueEntrySize = 0x18;
 
-	// A package whose byte at +0x38 is zero is DLC (that's how the game counts its DLC).
+	// Package +0x38 == 0 identifies DLC.
 	constexpr unsigned int off_packageDlcFlag = 0x38;
 
-	// Resolved from Offsets in Install(). The naked thunks below jump through these.
+	// Install resolves these targets before naked thunks can run.
 	uintptr_t tickSlot = 0;
 	uintptr_t tickFunc = 0;
 	uintptr_t loadTickFunc = 0;
@@ -47,35 +57,99 @@ namespace {
 
 	using TickFn = void(__fastcall*)(void* self, void* edx);
 	TickFn originalTick = nullptr;
-	bool installed = false;
+	std::atomic<bool> installed = false;
+	std::atomic<bool> enumerationHooksReady = false;
+	std::atomic<bool> bootPriorityPending = false;
+	EnumerationBootPriority::BootPriorityGate bootPriorityGate;
+
+	void PublishBootPriorityPending() {
+		bootPriorityPending.store(bootPriorityGate.IsPending(), std::memory_order_release);
+	}
+	bool preparationFallbackToStock = false;
 	double ticksPerMs = 0.0;
 
-	// Tuning, from RSMods.ini [Fast Enumeration] in Install() (ReadTuning). These are the defaults.
 	unsigned int maxPerTick = 16;
 	unsigned int maxLoadsPerTick = 32;
-	double budgetMs = 24.0;
-	// Once the main menu is up, the game streams the loft and album art on this thread, with whatever time is left after us.
-	// A 24 ms drain in 33 ms frames left a 3796 package library's menu with placeholder cubes and no art for 30 s.
-	double menuBudgetMs = 6.0;
+	bool draining = false;
+	bool songListRefreshArmed = false;
+	unsigned int scanCount = 0;
+	unsigned int targetFps = 60;
+	double frameWithoutEnumerationMs = 0.0;
+	long long previousFrameTicks = 0;
+	double previousEnumerationMs = 0.0;
+	double scanBudgetSumMs = 0.0;
+	unsigned int scanBudgetFrames = 0;
+	uintptr_t menuReadyBody = 0, menuReadyReturn = 0;
+	std::atomic<bool> mainMenuReady = false;
+	std::atomic<double> menuReadySeconds{ 0.0 };
+	double ProcessSeconds() {
+		static const ULONGLONG created = [] {
+			FILETIME start{}, exit{}, kernel{}, user{};
+			if (!GetProcessTimes(GetCurrentProcess(), &start, &exit, &kernel, &user)) return ULONGLONG{ 0 };
+			return (ULONGLONG{ start.dwHighDateTime } << 32) | start.dwLowDateTime;
+		}();
+		FILETIME now{};
+		GetSystemTimePreciseAsFileTime(&now);
+		const ULONGLONG ticks = (ULONGLONG{ now.dwHighDateTime } << 32) | now.dwLowDateTime;
+		return created && ticks >= created ? (ticks - created) / 1e7 : 0.0;
+	}
+	extern "C" void __cdecl MarkMainMenuReady() {
+		mainMenuReady.store(true, std::memory_order_release);
+	}
+	void __declspec(naked) MenuReadyReturn() {
+		__asm {
+			pushfd
+			pushad
+			call MarkMainMenuReady
+			popad
+			popfd
+			jmp dword ptr [menuReadyReturn]
+		}
+	}
+	void __declspec(naked) MenuReadyHook() {
+		__asm { pop dword ptr [menuReadyReturn] }
+		__asm { push offset MenuReadyReturn }
+		__asm { jmp dword ptr [menuReadyBody] }
+	}
+	double budgetMs = 2.0;
+	// Menu streaming retains a small budget outside active scans.
+	double menuBudgetMs = 2.0;
+	long long frameStartTicks = 0;
+	double nextInstallEstimateMs = 0.0;
 	bool requestEarly = false;
 	double bootBudgetMs = 30.0;
+	constexpr double bootScanBudgetMs = 12.0;
 	unsigned int bootMaxPerTick = 32;
 	unsigned int earlyMaxPackages = 1500;
 	bool rescanSkip = true;
 	bool skipShaderScan = true;
 
-	// Menu state, published from the mod thread (NoteMenu).
+	// Menu state is published by the mod thread.
 	std::atomic<bool> mainMenuSeen = false;
+	std::atomic<double> mainMenuSeenSeconds{ 0.0 };
 	std::atomic<bool> onSignInScreen = false;
 
 	double EffectiveBudgetMs() {
-		if (mainMenuSeen.load(std::memory_order_relaxed))
-			return menuBudgetMs;
-		return requestEarly ? bootBudgetMs : budgetMs;
+		if (draining) {
+			// Boot screens allow a larger scan budget until the main menu.
+			if (!mainMenuReady.load(std::memory_order_acquire))
+				return previousFrameTicks ? bootScanBudgetMs : 2.0;
+			if (!previousFrameTicks)
+				return 2.0;
+			// The first scan retains its larger budget after menu readiness; rescans use the menu budget.
+			if (scanCount == 1)
+				return (std::min)(bootScanBudgetMs, 12.0);
+			return EnumerationDrain::FrameBudgetMs(true, targetFps, frameWithoutEnumerationMs, 0.0);
+		}
+		if (mainMenuSeen.load(std::memory_order_acquire))
+			return (std::min)(menuBudgetMs, 2.0);
+		return (std::min)(requestEarly ? bootBudgetMs : budgetMs, 2.0);
 	}
 
 	unsigned int EffectiveMaxPerTick() {
-		return (!mainMenuSeen.load(std::memory_order_relaxed) && requestEarly && maxPerTick) ? bootMaxPerTick : maxPerTick;
+		if (draining && scanCount == 1 && maxPerTick)
+			return (std::max)(bootMaxPerTick, maxPerTick);
+		return (!mainMenuSeen.load(std::memory_order_acquire) && requestEarly && maxPerTick) ? bootMaxPerTick : maxPerTick;
 	}
 
 	long long Now() {
@@ -88,7 +162,6 @@ namespace {
 		return (Now() - start) / ticksPerMs;
 	}
 
-	// ---- Game data ----
 
 	unsigned int QueueLength(const unsigned char* service) {
 		const auto begin = *reinterpret_cast<const uintptr_t*>(service + off_queueBegin);
@@ -96,20 +169,16 @@ namespace {
 		return end > begin ? static_cast<unsigned int>((end - begin) / queueEntrySize) : 0;
 	}
 
-	// The game's string layout (see ProfileSaveStreaming's EngineString): data at +0, finish at +0x10, end of storage at +0x14.
-	// A short string keeps its characters inline from +0, and then its end of storage points at +0x10.
 	std::string_view QueuedPath(const unsigned char* service, unsigned int index) {
 		const auto begin = *reinterpret_cast<const uintptr_t*>(service + off_queueBegin);
-		const uintptr_t entry = begin + index * queueEntrySize;
-		const auto finish = *reinterpret_cast<const char* const*>(entry + 0x10);
-		const bool inlineChars = *reinterpret_cast<const uintptr_t*>(entry + 0x14) == entry + 0x10;
-		const char* data = inlineChars ? reinterpret_cast<const char*>(entry) : *reinterpret_cast<const char* const*>(entry);
-		if (!data || finish < data)
+		const auto* entry = reinterpret_cast<const EngineString*>(begin + index * queueEntrySize);
+		const char* data = EngineStrings::Data(entry);
+		if (!data || entry->finish < data)
 			return {};
-		return std::string_view(data, static_cast<size_t>(finish - data));
+
+		return std::string_view(data, static_cast<size_t>(entry->finish - data));
 	}
 
-	// The install step installs the last entry first.
 	std::string_view NextQueuedPath(const unsigned char* service) {
 		return QueuedPath(service, QueueLength(service) - 1);
 	}
@@ -147,10 +216,9 @@ namespace {
 		}
 	}
 
-	// ---- Calls into the game ----
 
-	// The install step: service in ESI, no stack args. Saves EBX/EDI itself and never writes ESI.
-	void __declspec(naked) __cdecl CallInstallNext(void* /*service*/) {
+	// Install step: service in ESI, no stack arguments; preserves EBX/EDI/ESI.
+	void __declspec(naked) __cdecl CallInstallNext(void*) {
 		__asm {
 			push esi
 			mov esi, [esp + 8]
@@ -160,9 +228,8 @@ namespace {
 		}
 	}
 
-	// The scan queue's pop_back: vector in EAX, destroys the last string and moves the end back. Clobbers EAX/ECX/EDX only.
-	// It doesn't check for an empty vector, so callers must.
-	void __declspec(naked) __cdecl CallRemoveLast(void* /*vector*/) {
+	// pop_back takes the vector in EAX and clobbers EAX/ECX/EDX; requires a nonempty queue.
+	void __declspec(naked) __cdecl CallRemoveLast(void*) {
 		__asm {
 			mov eax, [esp + 4]
 			call dword ptr [removeLastFunc]
@@ -170,17 +237,13 @@ namespace {
 		}
 	}
 
-	// The load step (thiscall), the part of the service's tick shared by every platform. Per call: sorts the waiting list, moves one package into the free load slot and
-	// starts its load, frees the slot of a finished load, and tidies the priority set. The rest of it only runs once.
+	// thiscall load step advances queued packages and frees completed load slots.
 	void CallLoadTick(void* service) {
 		reinterpret_cast<TickFn>(loadTickFunc)(service, nullptr);
 	}
 
-	// ---- Package install -> package registration ----
-	// The CALL is redirected through a thunk that marks "a DLC scan install is registering" while it runs, so the shader scan
-	// skip only applies to those (registration is also reached from the game's own package mounts and song preview loads),
-	// and that records whether the package list grew (the install registered).
-	// The package install is only called from the install step, on the game thread, so this never nests.
+	// Scope registration to game-thread DLC installs; shader skipping must exclude other mounts.
+	// This call path does not nest.
 
 	volatile LONG inInstallRegister = 0;
 	uintptr_t registerSavedReturn = 0;
@@ -189,8 +252,7 @@ namespace {
 	bool registerHooked = false;
 	int32_t registerOriginalRel = 0;
 
-	// When the last install entered and left registration, for the per-install time split (0 = didn't get there, e.g. the
-	// package was refused before registering). Everything before registration is the open and the header/TOC/appid reads.
+	// Zero timestamps mean the install never reached registration.
 	long long registerEnterTicks = 0;
 	long long registerLeaveTicks = 0;
 
@@ -217,8 +279,8 @@ namespace {
 		}
 	}
 
-	// Register args (EAX, CL) and the three stack args pass through untouched. The return address is swapped for
-	// RegisterReturnThunk, which keeps the stack depth the same; the caller's add esp, 0xC cleans up as before.
+	// Preserve EAX, CL and all three stack arguments when substituting the return thunk.
+	// The caller still removes 0xC bytes.
 	void __declspec(naked) RegisterEnterThunk() {
 		__asm {
 			pushfd
@@ -232,10 +294,7 @@ namespace {
 		}
 	}
 
-	// ---- Shader cache scan skip ----
-	// The per-package shader cache scan asks the renderer for every loaded shader cache name and probes
-	// "<package>/Shaders/Generated/<name>" in the VFS for each one. It returns nothing the caller uses (the caller only pops its
-	// one stack arg), so returning straight away is safe.
+	// Keep the native scan unless the active package proves shader absence.
 
 	bool shaderScanHooked = false;
 	int32_t shaderScanOriginalRel = 0;
@@ -243,7 +302,8 @@ namespace {
 	unsigned int shaderScansSkipped = 0;
 
 	extern "C" void __cdecl EnumDecideShaderScan() {
-		skipShaderScanNow = (skipShaderScan && inInstallRegister) ? 1 : 0;
+		skipShaderScanNow = Framework::ShaderScan::ShouldSkip(skipShaderScan, inInstallRegister != 0,
+			EnumerationPreparation::ActivePackageIsShaderFree()) ? 1 : 0;
 		if (skipShaderScanNow)
 			++shaderScansSkipped;
 	}
@@ -263,20 +323,16 @@ namespace {
 		}
 	}
 
-	// ---- Existence check timing ----
-	// The install step first asks the VFS whether the psarc exists. The check does that through a pointer
-	// the VFS fills in at startup, to a probe that opens the file read-only and closes it again. On a tester's HDD library under
-	// Defender that open was 87% of the game thread's time, before any read. Its CALL [ptr] is pointed at a slot of ours, so the
-	// check is timed on its own and still calls whatever the VFS installed, read at every call (so it doesn't matter whether the
-	// VFS has started yet). Timed only during drained installs, on the game thread.
+	// Time the native VFS existence probe only during drained game-thread installs.
+	// Read its target on every call because VFS initialization can replace it.
 
 	constexpr unsigned char existsPrologue[] = { 0x55, 0x8B, 0xEC, 0x8B, 0x4D, 0x0C, 0x33, 0xC0, 0x85, 0xC9, 0x74, 0x02, 0x8B, 0x01, 0x50, 0x8B, 0x45, 0x08, 0x50, 0xFF, 0x15 };
-	uintptr_t* existsGameSlot = nullptr;	// The VFS's pointer.
-	uintptr_t existsHookSlot = 0;			// What the patched CALL reads.
+	uintptr_t* existsGameSlot = nullptr;
+	uintptr_t existsHookSlot = 0;
 	bool existsHooked = false;
 	DWORD gameThreadId = 0;
 	bool timingInstall = false;
-	long long existsTicks = 0;				// Time in the check during the current drained install.
+	long long existsTicks = 0;
 	unsigned int existsCalls = 0;
 
 	using ExistsProbeFn = int(__cdecl*)(const char* path, int mode);
@@ -305,16 +361,14 @@ namespace {
 		return MemUtil::PatchAdr(reinterpret_cast<LPVOID>(operand), &slot, sizeof(slot));
 	}
 
-	// ---- Native banner ----
-	// The game's notification banner function (cdecl, the caller pops 0x30 bytes). The callee constructs an out-string at
-	// ESI (inline, empty) and returns it in EAX, which the caller copies. It also owns a by-value string arg at [esp+0x1C] and
-	// frees it. The skip path does both, so the caller sees what it would after a real call.
+	// Banner ABI: cdecl, caller pops 0x30; construct the out-string at ESI and return it in EAX.
+	// The skip must also destroy the by-value string at [esp+0x1C].
 
 	bool bannerHooked = false;
 	int32_t bannerOriginalRel = 0;
 	unsigned int bannerSkips = 0;
 
-	// The tick's own install step call, held while its next file isn't warm (see "Holding the game's own install").
+	// Hold the native install while its next file is not warm.
 	constexpr uintptr_t stockInstallCallOffset = 0x11;
 	bool stockInstallHooked = false;
 	int32_t stockInstallOriginalRel = 0;
@@ -344,7 +398,6 @@ namespace {
 		}
 	}
 
-	// ---- Call site patching ----
 
 	bool RedirectCall(uintptr_t site, uintptr_t expectedTarget, void* thunk, int32_t& originalRel, const char* what) {
 		if (MemUtil::IsBadReadPtr(reinterpret_cast<void*>(site)) || *reinterpret_cast<const unsigned char*>(site) != 0xE8) {
@@ -361,11 +414,7 @@ namespace {
 		return MemUtil::PatchAdr(reinterpret_cast<LPVOID>(site + 1), &rel, sizeof(rel));
 	}
 
-	// ---- CRT stream cap ----
-	// MSVCR100 caps open FILE streams at 512 (_setmaxstdio can raise it to 2048, and its low-level handle table __pioinfo is 64
-	// blocks of 32). With 8 installs per tick, 28 of 846 packages were lost at 512 and none at 2048. A 3796 package library
-	// can't be open at once even at 2048, so the drain also counts open handles and pauses near the cap, and the game's own
-	// one-per-frame pace lets finished loads close their streams.
+	// MSVCR100 permits at most 2048 streams; pause near the cap until native loads close handles.
 
 	constexpr int crtStreamLimitMax = 2048;
 	int crtStreamLimit = crtStreamLimitMax;
@@ -393,8 +442,8 @@ namespace {
 		return result == crtStreamLimit;
 	}
 
-	// __pioinfo[64] -> blocks of 32 ioinfo entries: the OS handle at +0, osfile at +4 with FOPEN (0x01) set while open.
-	// The entry size isn't exported, so it's found by matching fds 0..2 against _get_osfhandle.
+	// __pioinfo has 64 blocks of 32 entries: handle +0, osfile +4, FOPEN bit 0.
+	// Infer entry stride by matching fds 0..2 against _get_osfhandle.
 	bool ResolveIoinfo() {
 		using GetOsfHandle = intptr_t(__cdecl*)(int);
 		const HMODULE crt = GetModuleHandleA("msvcr100.dll");
@@ -435,16 +484,30 @@ namespace {
 		return open;
 	}
 
-	// ---- Rescan skip ----
-	// A rescan of an unchanged library only opens every psarc again for the game to refuse it by name (10 s stock for 838).
-	// Each entry the scan installs is snapshotted as path|size|write time. An entry is only remembered if its install registered
-	// a package, so failed installs (not owned, unreadable) and duplicates are retried on the next scan like the game would.
-	// On the next scan, remembered entries are popped through the game's own pop_back without being opened.
+	// Skip unchanged registered paths using path, size and write time; retry failed installs.
 
-	std::vector<std::string> knownEntries;		// Sorted, from the last completed scan.
-	std::vector<std::string> currentSnapshot;	// This scan's registered or already known entries.
+	std::vector<std::string> knownEntries;
+	std::vector<std::string> currentSnapshot;
+	std::vector<std::string> rescanDeferredPaths;
 	bool lastSnapshotComplete = false;
 	unsigned int unchangedSkipped = 0;
+	// Paths that left the dlc folder; one that comes back unregistered is a duplicate of a package
+	// the game still holds, which the open song list may have dropped after a failed manifest load.
+	std::set<std::string, std::less<>> vanishedPaths;
+	unsigned int returnedUnregistered = 0;
+	bool clearFailedKeysArmed = false;
+
+	void NoteInstalledPath(std::string_view line, bool registered) {
+		const auto it = vanishedPaths.find(EnumerationWatchPolicy::SnapshotLinePath(line));
+		if (it == vanishedPaths.end())
+			return;
+		vanishedPaths.erase(it);
+		if (EnumerationWatchPolicy::IsReturnedUnregistered(true, registered)) {
+			++returnedUnregistered;
+			LOG_INFO("(ENUMERATION) Returned package was not registered again (still held): "
+				<< EnumerationWatchPolicy::SnapshotLinePath(line) << std::endl);
+		}
+	}
 
 	std::string SnapshotLine(std::string_view path) {
 		wchar_t wide[MAX_PATH * 2]{};
@@ -463,15 +526,16 @@ namespace {
 		return line;
 	}
 
+	std::string PreparedSnapshot(const unsigned char* service);
+
 	bool IsKnown(const std::string& line) {
 		return lastSnapshotComplete && std::binary_search(knownEntries.begin(), knownEntries.end(), line);
 	}
 
-	// True when the next entry was registered by the last scan and is unchanged. It's popped without being opened.
 	bool SkipIfKnown(unsigned char* service) {
 		if (!rescanSkip || !lastSnapshotComplete)
 			return false;
-		std::string line = SnapshotLine(NextQueuedPath(service));
+		std::string line = PreparedSnapshot(service);
 		if (!IsKnown(line))
 			return false;
 		currentSnapshot.push_back(std::move(line));
@@ -480,23 +544,20 @@ namespace {
 		return true;
 	}
 
-	// ---- Scan state ----
-
-	bool draining = false;
 	long long drainStartTicks = 0;
 	unsigned int queueAtStart = 0;
 	unsigned int extraInstalls = 0;
 	unsigned int extraLoads = 0;
 	unsigned int drainTicks = 0;
 	unsigned int unregisteredInstalls = 0;
-	unsigned int droppedRequests = 0;		// Requests held back while a scan ran.
+	unsigned int droppedRequests = 0;
 	unsigned int packagesAtStart = 0;
 	unsigned int dlcAtStart = 0;
+	unsigned int bootCacheMisses = 0;
 	long long queueEmptyTicks = 0;
 	unsigned int waitingAtQueueEmpty = 0;
+	double longestFrameMs = 0.0;
 	long long lastProgressLogTicks = 0;
-	unsigned int scanCount = 0;
-	std::string samplerLabel;
 
 	std::atomic<bool> progressActive = false;
 	std::atomic<bool> progressCompleted = false;
@@ -511,7 +572,7 @@ namespace {
 	std::atomic<double> progressElapsedSeconds = 0.0;
 	std::atomic<long long> completionStartTicks = 0;
 
-	// Index of the next entry in install order (0 = the first one the scan installs). The prefetch job's paths use the same order.
+	// Prefetch paths follow the native install order.
 	unsigned int NextInstallIndex(const unsigned char* service) {
 		const unsigned int length = QueueLength(service);
 		return queueAtStart >= length ? queueAtStart - length : 0;
@@ -522,9 +583,7 @@ namespace {
 		return std::string(slash == std::string_view::npos ? path : path.substr(slash + 1));
 	}
 
-	// ---- Game thread CPU time ----
-	// Wall time minus the thread's own CPU time is the time an install spent blocked: waiting on the disk, a real-time scanner,
-	// or a lock. QueryThreadCycleTime counts TSC cycles, converted with a TSC rate measured between Install() and the scan start.
+	// Blocked time is wall time minus thread CPU time; convert TSC cycles using the calibrated rate.
 
 	long long calibrationQpc = 0;
 	unsigned long long calibrationTsc = 0;
@@ -550,66 +609,54 @@ namespace {
 		return cyclesPerMs > 0.0 ? cycles / cyclesPerMs : -1.0;
 	}
 
-	// ---- Warm-up (read-ahead) ----
-	// The package install first checks that the psarc exists by opening it (GENERIC_READ) and closing it again, then opens it for
-	// real and reads its head twice (header and TOC, then the appid entry). Background threads open each queued file, read its
-	// first FastEnumerationPrefetchKB and close it, in install order, a bounded distance ahead of the game thread, so the game's
-	// own opens and reads find the file already warm. Forced on an SSD it cost nothing measurable (2756 vs 2713 ms for 844 packages).
-	//
-	// What "warm" has to cover. A 2840 package library, ~1070 official packages on an NVMe SSD and ~1770 CDLC on a symlinked HDD,
-	// with Defender real-time protection on: ~1.5 ms per install while the scan was on the SSD, then 80-900 ms per install from
-	// the first HDD file on, at the same file in two builds. 87% of the game thread's samples were in the existence check's
-	// CreateFile, not in a read; the reads right after it were cheap, the time didn't follow the file size, and the file attribute
-	// lookup just before it took 0.05 ms. A plain cold HDD install measured 12.5 ms. That's an on-access scanner reading the file
-	// on its first open; the result stays with the file, so later opens are cheap. The cost is per first open, so it can only be
-	// moved off the game thread:
-	//   - Several threads open files at once. A single thread used to open a batch of 64 before reading any of them; at ~75 ms per
-	//     scanned open it fell behind the game within one batch and never got ahead again.
-	//   - The game thread waits for its next file to be warm instead of opening it cold (IsNextWarm): the drain's extra installs
-	//     stop for the tick, and the game's own per-tick install is held (StockInstallThunk). Frames keep coming while files warm,
-	//     instead of one 100-900 ms frame per package.
-	//   - Normal I/O priority. The threads are the scan's critical path now, and the game only opens warm files. At background
-	//     priority they'd also queue behind any other process using the same disk.
-	//   - If warm files still install slowly, warming doesn't help on this machine: it stops for the rest of the scan and the game
-	//     installs at its own pace again (BackOffPrefetchIfSlow).
+	// Workers warm queued file headers ahead of installation; the game thread waits without joining I/O.
+	// Stop warming when completed warm installs remain slow.
 
 	unsigned int prefetchKb = 128;
 	bool prefetchForced = true;
-	constexpr unsigned int prefetchLead = 256;		// Files ahead of the game thread, bounds the cache use.
-	constexpr unsigned int prefetchThreads = 8;		// Files being opened at once.
-	// Warm-up threads only open, read into a heap buffer and close. Small stacks keep them out of the way of the large blocks a
-	// profile save needs in the game's 2 GB of address space.
+	// Bound prepared buffers within the 32-bit address space.
+	constexpr unsigned int prefetchLead = 1000;
+	constexpr unsigned int prefetchThreads = 8;
+	// Small worker stacks preserve contiguous address space for profile saves.
 	constexpr SIZE_T warmupStackSize = 64 * 1024;
-	// The game thread waits at most this long for one file, in case a warm-up thread is stuck (e.g. a network drive). After that
-	// the game opens the file itself, like it would without the warm-up.
-	constexpr double maxWarmWaitMs = 5000.0;
-	// A warm file installs in ~1-2 ms. Warm files averaging this many ms per install for this many progress windows in a row
-	// (~1 s each) means warming isn't what makes installs slow here.
+	// Bound every warm-up wait so stock installation can proceed on stalled I/O.
+	constexpr double maxWarmWaitMs = EnumerationWatchPolicy::kMaxWarmWaitMs;
+	// Stop ineffective warming after consecutive slow progress windows.
 	constexpr double prefetchBackoffMsPerInstall = 40.0;
 	constexpr unsigned int prefetchBackoffWindows = 2;
 	constexpr unsigned int maxPrefetchErrorLogs = 20;
 	constexpr double slowWarmOpenMs = 50.0;
 	constexpr unsigned int maxSlowWarmOpenLogs = 20;
 
-	// The job owns the path list. Each thread and StopPrefetch drop a reference, so a thread still stuck in CreateFile or ReadFile
-	// after the stop timeout keeps a valid list, and the next scan starts a fresh job.
+	// Workers and StopPrefetch hold job references so timed-out I/O cannot outlive its path list.
 	struct PrefetchJob {
-		std::vector<std::string> paths;		// Install order.
-		// Per file, in install order: when it was warmed (QPC ticks), 0 = not yet, -1 = couldn't open or read it.
+		std::vector<std::string> paths;
+		std::vector<std::unique_ptr<EnumerationPreparation::Prepared>> prepared;
+		std::vector<std::string> snapshots;
+		std::vector<std::string> knownEntries;
+		std::vector<EnumerationPackage::File> probeFiles;
+		// Per-file QPC readiness: 0 pending, -1 open/read failed.
 		std::unique_ptr<std::atomic<long long>[]> readTicks;
+		std::unique_ptr<std::atomic<bool>[]> retryable;
+		std::unique_ptr<std::atomic<bool>[]> packageValid;
+		bool rescanProbeOnly = false;
 		std::atomic<bool> stop = false;
 		std::atomic<bool> backedOff = false;
 		std::atomic<unsigned int> files = 0;
-		std::atomic<unsigned int> skipped = 0;	// Already installed by the time a thread got to them.
-		std::atomic<unsigned int> failures = 0;	// Couldn't open or read.
-		std::atomic<unsigned int> slowOpens = 0;	// Opens of slowWarmOpenMs or more.
-		std::atomic<unsigned int> next = 0;		// Install-order index of the next file to claim.
-		std::atomic<unsigned int> inFlight = 0;	// Files being opened or read right now.
-		std::atomic<unsigned int> running = 0;	// Threads still running.
-		std::atomic<long long> ioTicks = 0;		// Time spent opening and reading, summed over the threads.
-		std::atomic<long long> openTicks = 0;	// Of that, opening.
+		std::atomic<unsigned int> skipped = 0;
+		std::atomic<unsigned int> failures = 0;
+		std::atomic<unsigned int> slowOpens = 0;
+		std::atomic<unsigned int> next = 0;
+		std::atomic<unsigned int> inFlight = 0;
+		std::atomic<unsigned int> running = 0;
+		std::atomic<long long> ioTicks = 0;
+		std::atomic<long long> openTicks = 0;
+		std::atomic<long long> parseTicks = 0;
+		std::atomic<long long> hashTicks = 0;
+		std::atomic<unsigned int> preparedFiles = 0;
 		std::atomic<unsigned long long> bytes = 0;
 		std::atomic<int> refs = 1;
+		uint64_t cacheGeneration = 0;
 		long long startTicks = 0;
 		std::atomic<long long> endTicks = 0;
 		void Release() {
@@ -617,8 +664,104 @@ namespace {
 				delete this;
 		}
 	};
+
 	PrefetchJob* prefetchJob = nullptr;
+	uint64_t scanCacheGeneration = 0;
 	std::vector<HANDLE> prefetchHandles;
+
+	bool SkipInvalidPackage(unsigned char* service) {
+		const unsigned int index = NextInstallIndex(service);
+		if (!prefetchJob || index >= prefetchJob->paths.size()
+			|| prefetchJob->readTicks[index].load(std::memory_order_acquire) == 0)
+			return false;
+		if (prefetchJob->rescanProbeOnly && prefetchJob->retryable[index].load(std::memory_order_acquire))
+			return false;
+		const std::string_view path = prefetchJob->paths[index];
+		const size_t slash = path.find_last_of("\\/");
+		const std::string_view name = path.substr(slash == std::string_view::npos ? 0 : slash + 1);
+		const bool valid = prefetchJob->packageValid[index].load(std::memory_order_acquire);
+		if (EnumerationPackageFilter::HasPsarcSuffix(std::wstring(name.begin(), name.end())) && valid)
+			return false;
+
+		LOG_INFO("(ENUMERATION) Skipped " << name << ": not a PSARC package" << std::endl);
+		CallRemoveLast(service + off_queueBegin);
+		++unchangedSkipped;
+		return true;
+	}
+	void ProbeRescanFile(PrefetchJob* job, unsigned int index) {
+		const std::string before = SnapshotLine(job->paths[index]);
+		job->snapshots[index] = before;
+		if (std::binary_search(job->knownEntries.begin(), job->knownEntries.end(), before)) {
+			job->packageValid[index].store(true, std::memory_order_release);
+			job->readTicks[index].store(Now(), std::memory_order_release);
+			return;
+		}
+
+		wchar_t wide[MAX_PATH * 2]{};
+		const int converted = MultiByteToWideChar(CP_UTF8, 0, job->paths[index].c_str(), -1, wide, MAX_PATH * 2);
+		if (!converted) {
+			job->readTicks[index].store(Now(), std::memory_order_release);
+			return;
+		}
+		const std::wstring_view widePath(wide);
+		const size_t separator = widePath.find_last_of(L"\\/");
+		const auto fileName = widePath.substr(separator == std::wstring_view::npos ? 0 : separator + 1);
+		if (!EnumerationWatchPolicy::EndsWithPsarc(fileName)) {
+			job->readTicks[index].store(Now(), std::memory_order_release);
+			return;
+		}
+
+		EnumerationPackage::Package package;
+		const bool opened = EnumerationPackage::Open(wide, package);
+		const DWORD error = opened ? ERROR_SUCCESS : GetLastError();
+		const std::string after = SnapshotLine(job->paths[index]);
+		const bool sharingViolation = error == ERROR_SHARING_VIOLATION || error == ERROR_LOCK_VIOLATION;
+		const bool stable = before == after;
+		const auto result = EnumerationWatchPolicy::ClassifyRescanProbe(opened, sharingViolation, stable);
+		if (EnumerationWatchPolicy::ShouldDeferRescanPackage(result)) {
+			job->retryable[index].store(true, std::memory_order_relaxed);
+		}
+		else if (opened) {
+			job->packageValid[index].store(true, std::memory_order_release);
+			job->probeFiles[index] = std::move(package.file);
+		}
+		job->snapshots[index] = after;
+		job->readTicks[index].store(Now(), std::memory_order_release);
+	}
+
+	bool SkipIfRetryable(unsigned char* service) {
+		PrefetchJob* job = prefetchJob;
+		if (!job || !job->rescanProbeOnly)
+			return false;
+
+		const unsigned int index = NextInstallIndex(service);
+		if (index >= job->paths.size() || !job->retryable[index].load(std::memory_order_acquire))
+			return false;
+
+		rescanDeferredPaths.push_back(job->paths[index]);
+		job->probeFiles[index].reset();
+		CallRemoveLast(service + off_queueBegin);
+		return true;
+	}
+
+	EnumerationPreparation::Prepared* NextPrepared(const unsigned char* service) {
+		if (!EnumerationPreparation::IsInstalled() || !prefetchJob) return nullptr;
+		const unsigned int index = NextInstallIndex(service);
+		if (index >= prefetchJob->prepared.size()
+			|| prefetchJob->readTicks[index].load(std::memory_order_acquire) == 0)
+			return nullptr;
+		return prefetchJob->prepared[index].get();
+	}
+
+	std::string PreparedSnapshot(const unsigned char* service) {
+		if (prefetchJob && prefetchJob->rescanProbeOnly) {
+			const unsigned int index = NextInstallIndex(service);
+			if (index < prefetchJob->snapshots.size())
+				return prefetchJob->snapshots[index];
+		}
+		if (const auto* prepared = NextPrepared(service)) return prepared->snapshot;
+		return SnapshotLine(NextQueuedPath(service));
+	}
 
 	unsigned int ConsumedFiles(unsigned int total) {
 		return total - (std::min)(total, progressRemaining.load(std::memory_order_acquire));
@@ -631,7 +774,6 @@ namespace {
 				<< (job->failures == maxPrefetchErrorLogs ? " (further prefetch errors are only counted)" : "") << std::endl);
 	}
 
-	// Claims the next file within the lead, skipping the ones the game has already installed. False once there's nothing left.
 	bool ClaimNextFile(PrefetchJob* job, unsigned int total, unsigned int& index) {
 		while (!job->stop.load(std::memory_order_acquire)) {
 			unsigned int next = job->next.load(std::memory_order_acquire);
@@ -660,10 +802,80 @@ namespace {
 		SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
 
 		const unsigned int total = static_cast<unsigned int>(job->paths.size());
-		std::vector<char> buffer(static_cast<size_t>(prefetchKb) * 1024);
+		std::vector<char> buffer((std::max)(static_cast<size_t>(prefetchKb) * 1024, size_t(4)));
 		unsigned int index = 0;
+		// The first worker loads the cache; other workers wait here.
+		if (EnumerationPreparation::IsInstalled() && !job->rescanProbeOnly)
+			EnumerationCache::Load();
 		while (ClaimNextFile(job, total, index)) {
-			// Already warm: the boot warm-up got to it first (HandOffBootWarmup).
+			if (job->rescanProbeOnly) {
+				++job->inFlight;
+				ProbeRescanFile(job, index);
+				++job->files;
+				--job->inFlight;
+				continue;
+			}
+			if (EnumerationPreparation::IsInstalled()) {
+				++job->inFlight;
+				bool ready = false;
+				try {
+					wchar_t wide[MAX_PATH * 2]{};
+					MultiByteToWideChar(CP_UTF8, 0, job->paths[index].c_str(), -1, wide, MAX_PATH * 2);
+					const std::wstring_view widePath(wide);
+					const size_t separator = widePath.find_last_of(L"\\/");
+					const std::wstring_view name = widePath.substr(separator == std::wstring_view::npos ? 0 : separator + 1);
+					if (!EnumerationPackageFilter::HasPsarcSuffix(name)) {
+						job->readTicks[index].store(Now(), std::memory_order_release);
+						++job->files;
+						--job->inFlight;
+						continue;
+					}
+					const long long statStart = EnumerationPackage::Clock();
+					std::string snapshot = SnapshotLine(job->paths[index]);
+					const long long statTicks = EnumerationPackage::Clock() - statStart;
+					auto prepared = EnumerationPreparation::Prepare(wide, std::move(snapshot));
+					prepared->package.ioTicks += statTicks;
+					// A package that cannot be prepared (plain or RSXR PSARCs) still installs the stock way.
+					if (prepared->valid || prepared->isPackage)
+						job->packageValid[index].store(true, std::memory_order_release);
+					if (prepared->valid) {
+						ready = true;
+						++job->preparedFiles;
+						job->ioTicks += prepared->package.ioTicks;
+						job->parseTicks += prepared->package.parseTicks;
+						job->hashTicks += prepared->package.hashTicks;
+					}
+					else {
+						if (++job->failures <= maxPrefetchErrorLogs)
+							LOG_WARNING("(ENUMERATION) Preparation fallback #" << index << " "
+								<< job->paths[index] << ": unsupported, changed, unreadable or invalid archive" << std::endl);
+					}
+					job->prepared[index] = std::move(prepared);
+					++job->files;
+				}
+				catch (const std::exception& error) {
+					if (++job->failures <= maxPrefetchErrorLogs)
+						LOG_WARNING("(ENUMERATION) Preparation fallback #" << index << ": " << error.what() << std::endl);
+				}
+				catch (...) {
+					if (++job->failures <= maxPrefetchErrorLogs)
+						LOG_WARNING("(ENUMERATION) Preparation fallback #" << index << ": worker exception" << std::endl);
+				}
+				--job->inFlight;
+				// Publish readiness last; the consumer may immediately free the entry.
+				job->readTicks[index].store(ready ? Now() : -1, std::memory_order_release);
+				continue;
+			}
+			wchar_t widePath[MAX_PATH * 2]{};
+			MultiByteToWideChar(CP_UTF8, 0, job->paths[index].c_str(), -1, widePath, MAX_PATH * 2);
+			const size_t separator = std::wstring_view(widePath).find_last_of(L"\\/");
+			const std::wstring_view name(widePath + (separator == std::wstring_view::npos ? 0 : separator + 1));
+			if (!EnumerationPackageFilter::HasPsarcSuffix(name)) {
+				job->packageValid[index].store(false, std::memory_order_release);
+				job->readTicks[index].store(-1, std::memory_order_release);
+				++job->files;
+				continue;
+			}
 			if (job->readTicks[index].load(std::memory_order_acquire) != 0) {
 				++job->skipped;
 				continue;
@@ -672,7 +884,7 @@ namespace {
 			wchar_t wide[MAX_PATH * 2]{};
 			MultiByteToWideChar(CP_UTF8, 0, job->paths[index].c_str(), -1, wide, MAX_PATH * 2);
 			const long long openStart = Now();
-			// No read-ahead hint: the cache manager would read past the head, and on an HDD that's more time the game waits.
+			// Avoid read-ahead hints that fetch beyond the required header.
 			HANDLE file = CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_RANDOM_ACCESS, nullptr);
 			const long long opened = Now();
 			job->openTicks += opened - openStart;
@@ -691,6 +903,8 @@ namespace {
 			if (ok) {
 				++job->files;
 				job->bytes += read;
+				job->packageValid[index].store(EnumerationPackageFilter::HasPsarcMagic(
+					reinterpret_cast<const unsigned char*>(buffer.data()), read), std::memory_order_release);
 				job->readTicks[index].store(done, std::memory_order_release);
 			}
 			else {
@@ -709,13 +923,25 @@ namespace {
 		}
 		if (job->running.fetch_sub(1, std::memory_order_acq_rel) == 1) {
 			job->endTicks.store(Now(), std::memory_order_release);
-			LOG_INFO("(ENUMERATION) Prefetch threads finished" << (job->stop.load() ? " (stopped)" : "") << " after " << MsSince(job->startTicks) << " ms" << std::endl);
+			LOG_INFO("(ENUMERATION) " << (job->rescanProbeOnly ? "Rescan probe workers"
+				: EnumerationPreparation::IsInstalled() ? "Preparation workers" : "Prefetch threads")
+				<< " finished" << (job->stop.load() ? " (stopped)" : "") << " after " << MsSince(job->startTicks) << " ms" << std::endl);
+			// Save only after the full queue was claimed; partial jobs cannot replace the cache.
+			if (EnumerationPreparation::IsInstalled() && !job->rescanProbeOnly
+				&& job->next.load(std::memory_order_acquire) >= total) {
+				std::vector<std::string> validPaths;
+				validPaths.reserve(total);
+				for (unsigned int i = 0; i < total; ++i)
+					if (job->packageValid[i].load(std::memory_order_acquire))
+						validPaths.push_back(job->paths[i]);
+				EnumerationCache::Complete(validPaths, job->cacheGeneration);
+			}
 		}
 		job->Release();
 		return 0;
 	}
 
-	// True when any of up to 32 queued packages, spread over the queue, is on a volume with a seek penalty (or one that won't say).
+	// Unknown seek-penalty information also enables warming.
 	bool LibraryHasSeekPenalty(const unsigned char* service, unsigned int count) {
 		std::vector<std::pair<std::wstring, EnumerationEnvironment::SeekPenalty>> volumes;
 		const unsigned int samples = (std::min)(count, 32u);
@@ -739,42 +965,55 @@ namespace {
 		return penalty;
 	}
 
-	void StartPrefetch(const unsigned char* service) {
+
+	void StartPrefetch(const unsigned char* service, bool rescanProbeOnly = false) {
 		if (prefetchJob)
 			return;
-		if (prefetchKb == 0) {
-			LOG_INFO("(ENUMERATION) Prefetch off (FastEnumerationPrefetchKB=0)" << std::endl);
+		if (preparationFallbackToStock && !rescanProbeOnly)
 			return;
-		}
 		const unsigned int count = QueueLength(service);
 		if (count == 0)
 			return;
-		if (!prefetchForced) {
+		if (!rescanProbeOnly && !prefetchForced && !EnumerationPreparation::IsInstalled()) {
 			static int seekPenalty = -1;
 			if (seekPenalty < 0)
 				seekPenalty = LibraryHasSeekPenalty(service, count) ? 1 : 0;
-			if (seekPenalty == 0) {
+			if (seekPenalty == 0 && prefetchKb != 0) {
 				LOG_INFO("(ENUMERATION) Prefetch off: FastEnumerationPrefetchHddOnly is on and the library is all SSD" << std::endl);
 				return;
 			}
 		}
 		PrefetchJob* job = new PrefetchJob;
+		job->cacheGeneration = scanCacheGeneration;
+		job->rescanProbeOnly = rescanProbeOnly;
 		job->paths.reserve(count);
+		job->prepared.resize(count);
 		for (unsigned int i = count; i > 0; --i)
 			job->paths.emplace_back(QueuedPath(service, i - 1));
 		job->readTicks.reset(new std::atomic<long long>[count]);
-		for (unsigned int i = 0; i < count; ++i)
+		job->packageValid.reset(new std::atomic<bool>[count]);
+		if (rescanProbeOnly) {
+			job->snapshots.resize(count);
+			job->knownEntries = knownEntries;
+			job->probeFiles.resize(count);
+			job->retryable.reset(new std::atomic<bool>[count]);
+		}
+		for (unsigned int i = 0; i < count; ++i) {
 			job->readTicks[i].store(0, std::memory_order_relaxed);
+			job->packageValid[i].store(false, std::memory_order_relaxed);
+			if (rescanProbeOnly)
+				job->retryable[i].store(false, std::memory_order_relaxed);
+		}
 		job->startTicks = Now();
-		// Counted up front, so the first thread to finish can't see itself as the last one.
+		// Count workers before starting them to prevent premature last-worker cleanup.
 		job->running.store(prefetchThreads, std::memory_order_release);
 		for (unsigned int i = 0; i < prefetchThreads; ++i) {
 			job->refs.fetch_add(1, std::memory_order_acq_rel);
-			HANDLE thread = CreateThread(nullptr, warmupStackSize, PrefetchMain, job, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
+			HANDLE thread = CreateThread(nullptr, EnumerationPreparation::IsInstalled() ? 1024 * 1024 : warmupStackSize, PrefetchMain, job, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
 			if (!thread) {
 				LOG_WARNING("(ENUMERATION) Prefetch thread couldn't start (error " << GetLastError() << ")" << std::endl);
 				job->refs.fetch_sub(1, std::memory_order_acq_rel);
-				// Threads that already started may all have finished; then this was the last one, and the job has to read as done.
+				// Started workers may already have exited; publish completion if none remain.
 				if (job->running.fetch_sub(1, std::memory_order_acq_rel) == 1)
 					job->endTicks.store(Now(), std::memory_order_release);
 				continue;
@@ -786,6 +1025,17 @@ namespace {
 			return;
 		}
 		prefetchJob = job;
+		if (job->rescanProbeOnly) {
+			LOG_INFO("(ENUMERATION) Rescan file checks started: " << count << " entries, "
+				<< prefetchHandles.size() << " workers, unchanged packages are stat-only" << std::endl);
+			return;
+		}
+		if (EnumerationPreparation::IsInstalled()) {
+			LOG_INFO("(ENUMERATION) Preparation started: " << count << " files, "
+				<< prefetchHandles.size() << " workers, at most " << prefetchLead
+			<< " packages ahead; stock installation resumes after " << maxWarmWaitMs << " ms without a prepared file" << std::endl);
+			return;
+		}
 		LOG_INFO("(ENUMERATION) Prefetch started: " << count << " files, " << prefetchHandles.size() << " threads, first " << prefetchKb << " KB of each, up to "
 			<< prefetchLead << " files ahead of the game. The game waits for a file that isn't warm yet (up to " << maxWarmWaitMs << " ms) instead of opening it cold" << std::endl);
 	}
@@ -795,7 +1045,8 @@ namespace {
 			return;
 		PrefetchJob* job = prefetchJob;
 		job->stop.store(true, std::memory_order_release);
-		const DWORD wait = WaitForMultipleObjects(static_cast<DWORD>(prefetchHandles.size()), prefetchHandles.data(), TRUE, 3000);
+		// Game ticks must not join I/O; workers retain the job until exit.
+		const DWORD wait = WaitForMultipleObjects(static_cast<DWORD>(prefetchHandles.size()), prefetchHandles.data(), TRUE, 0);
 		for (HANDLE thread : prefetchHandles)
 			CloseHandle(thread);
 		prefetchHandles.clear();
@@ -803,6 +1054,22 @@ namespace {
 		const long long endTicks = job->endTicks.load(std::memory_order_acquire);
 		const long long end = endTicks ? endTicks : Now();
 		const unsigned int files = job->files.load();
+		if (job->rescanProbeOnly) {
+			LOG_INFO("(ENUMERATION) Rescan file checks: " << files << " of " << job->paths.size() << " completed, "
+				<< (end - job->startTicks) / ticksPerMs << " ms"
+				<< (wait == WAIT_TIMEOUT ? " (workers retain remaining checks)" : "") << std::endl);
+			job->Release();
+			return;
+		}
+		if (EnumerationPreparation::IsInstalled()) {
+			LOG_INFO("(ENUMERATION) Preparation done: " << job->preparedFiles.load() << " prepared of "
+				<< job->paths.size() << " queued, " << EnumerationPreparation::CacheOnlyHits() << " without opening the archive, "
+				<< job->failures.load() << " fallbacks, "
+				<< (end - job->startTicks) / ticksPerMs << " ms"
+				<< (wait == WAIT_TIMEOUT ? " (workers retain the job until they finish)" : "") << std::endl);
+			job->Release();
+			return;
+		}
 		LOG_INFO("(ENUMERATION) Prefetch: " << files << " of " << job->paths.size() << " files warmed, " << job->skipped.load() << " skipped as already installed, "
 			<< job->failures.load() << " failed, " << job->slowOpens.load() << " opens >= " << slowWarmOpenMs << " ms, " << (job->bytes.load() >> 20) << " MB, "
 			<< (end - job->startTicks) / ticksPerMs << " ms, disk " << job->ioTicks.load() / ticksPerMs << " ms summed over the threads (opening "
@@ -811,14 +1078,13 @@ namespace {
 		job->Release();
 	}
 
-	// Called once per progress window on the game thread, with the drained installs of files that were warm. Only sets the stop
-	// flag: a thread may be in a slow open, and waiting for it here would stall the frame. StopPrefetch at the end of the scan
-	// still joins and logs them.
+	// Only set the stop flag on the game thread; joining a blocked worker would stall the frame.
 	unsigned int slowPrefetchWindows = 0;
 
 	void BackOffPrefetchIfSlow(unsigned int warmInstalls, double warmInstallMs) {
 		PrefetchJob* job = prefetchJob;
-		if (!job || job->stop.load(std::memory_order_acquire) || job->endTicks.load(std::memory_order_acquire) || warmInstalls == 0)
+		if (EnumerationPreparation::IsInstalled() || !job || job->rescanProbeOnly
+			|| job->stop.load(std::memory_order_acquire) || job->endTicks.load(std::memory_order_acquire) || warmInstalls == 0)
 			return;
 		const double msPerInstall = warmInstallMs / warmInstalls;
 		slowPrefetchWindows = msPerInstall >= prefetchBackoffMsPerInstall ? slowPrefetchWindows + 1 : 0;
@@ -830,7 +1096,6 @@ namespace {
 			<< slowPrefetchWindows << " windows in a row, so warming isn't what makes installs slow here. The game installs at its own pace for the rest of the scan." << std::endl);
 	}
 
-	// What the read-ahead is doing right now, for charging an install to it.
 	enum class PrefetchActivity { Reading, Waiting, NotRunning };
 	constexpr const char* prefetchActivityNames[] = { "while the prefetch was reading", "while the prefetch was waiting for the game", "with no prefetch running" };
 
@@ -841,8 +1106,7 @@ namespace {
 		return job->inFlight.load(std::memory_order_acquire) ? PrefetchActivity::Reading : PrefetchActivity::Waiting;
 	}
 
-	// Whether the read-ahead had read this file before the game installed it, and how long before (ms), for the slow-install lines.
-	// -1 = not read yet, -2 = the read-ahead failed on it, -3 = no read-ahead.
+	// Warm age in milliseconds: -1 pending, -2 failed, -3 no prefetch.
 	double PrefetchedMsBefore(unsigned int index, long long installStart) {
 		PrefetchJob* job = prefetchJob;
 		if (!job || index >= job->paths.size())
@@ -863,11 +1127,10 @@ namespace {
 		if (msBefore < 0.0)
 			return "NOT prefetched yet";
 		std::ostringstream out;
-		out << "prefetched " << msBefore << " ms before";
+		out << (EnumerationPreparation::IsInstalled() ? "prepared " : "prefetched ") << msBefore << " ms before";
 		return out.str();
 	}
 
-	// For the progress line: how far the read-ahead is ahead of the game (negative = behind), or why it isn't running.
 	std::string PrefetchStatus(unsigned int consumed) {
 		PrefetchJob* job = prefetchJob;
 		if (!job)
@@ -875,19 +1138,16 @@ namespace {
 		if (job->backedOff.load(std::memory_order_acquire))
 			return "prefetch stopped (backed off)";
 		if (job->endTicks.load(std::memory_order_acquire))
-			return "prefetch done";
+			return job->rescanProbeOnly ? "rescan checks done"
+				: EnumerationPreparation::IsInstalled() ? "preparation done" : "prefetch done";
 		const long long ahead = static_cast<long long>(job->next.load(std::memory_order_acquire)) - consumed;
-		return "prefetch " + std::to_string(ahead) + " ahead, " + std::to_string(job->inFlight.load(std::memory_order_acquire)) + " opening";
+		return std::string(job->rescanProbeOnly ? "rescan checks "
+			: EnumerationPreparation::IsInstalled() ? "preparation " : "prefetch ")
+			+ std::to_string(ahead) + " ahead, " + std::to_string(job->inFlight.load(std::memory_order_acquire)) + " working";
 	}
 
-	// ---- Boot warm-up ----
-	// The first scan of a session waits for the profile screens, about a minute after the DLL loads (61.7 and 79.5 s in a
-	// tester's logs), and a scanner's first open of each file on that tester's HDD cost 80-900 ms. At startup, threads walk the
-	// dlc folder and open every psarc the way the warm-up does, so the scanner has been through them by the time the scan asks.
-	// They run at background I/O priority, so the game's own loading comes first. When the scan starts it takes over
-	// (HandOffBootWarmup): the files already warmed are marked warm in the scan's job, and the scan's threads do the rest.
-	// The process has 2 GB of address space and profile saves need large free blocks, so the threads get small stacks and the
-	// path list is freed when they finish. Only a hash and a flag per file stay until the scan starts.
+	// Warm DLC files in background threads, then transfer readiness to the scan job.
+	// Small stacks and early path-list release preserve the 32-bit address space.
 
 	constexpr unsigned int bootWarmupThreads = 8;
 	constexpr unsigned int maxDlcFolderDepth = 16;
@@ -901,7 +1161,6 @@ namespace {
 			CharLowerBuffW(path.data(), static_cast<DWORD>(path.size()));
 	}
 
-	// FNV-1a over a normalized path.
 	unsigned long long PathHash(const std::wstring& normalized) {
 		unsigned long long hash = 14695981039346656037ull;
 		for (wchar_t c : normalized) {
@@ -920,17 +1179,22 @@ namespace {
 	}
 
 	struct BootJob {
-		std::vector<std::wstring> paths;	// Install order, freed by the last thread.
+		// The last worker frees the install-order path list.
+		std::vector<std::wstring> paths;
 		std::vector<unsigned long long> hashes;
 		std::unique_ptr<std::atomic<bool>[]> warmed;
 		std::atomic<bool> stop = false;
-		std::atomic<bool> listed = false;	// paths, hashes and warmed are filled in.
+		// Publish after paths, hashes and warmed flags are initialized.
+		std::atomic<bool> listed = false;
+		// Set before listed: open the files without reading them.
+		bool metadataOnly = false;
 		std::atomic<unsigned int> next = 0;
 		std::atomic<unsigned int> files = 0;
 		std::atomic<unsigned int> failures = 0;
 		std::atomic<unsigned int> slowOpens = 0;
+		std::atomic<unsigned int> covered = 0;
 		std::atomic<unsigned int> running = 0;
-		std::atomic<long long> openTicks = 0;	// Summed over the threads.
+		std::atomic<long long> openTicks = 0;
 		std::atomic<int> refs = 1;
 		long long startTicks = 0;
 		long long listedTicks = 0;
@@ -942,7 +1206,7 @@ namespace {
 	};
 	BootJob* bootJob = nullptr;
 
-	// The order the scan installs in, as the logs show it: a folder's own psarcs from Z to A, then its subfolders, also from Z to A.
+	// Match native order: files Z to A, then subfolders Z to A.
 	void ListDlcFolder(const std::wstring& folder, unsigned int depth, std::vector<std::wstring>& out) {
 		if (depth > maxDlcFolderDepth)
 			return;
@@ -984,7 +1248,31 @@ namespace {
 			const unsigned int index = job->next.fetch_add(1, std::memory_order_acq_rel);
 			if (index >= total)
 				break;
+			// Skip warming when the boot cache already supplies the reads.
+			if (LazyVfs::Covers(job->paths[index].c_str())) {
+				job->warmed[index].store(true, std::memory_order_release);
+				++job->covered;
+				continue;
+			}
 			const long long openStart = Now();
+			if (job->metadataOnly) {
+				// The game's existence check opens the file, and the first open is the slow one.
+				HANDLE probe = CreateFileW(job->paths[index].c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+				const bool found = probe != INVALID_HANDLE_VALUE;
+				if (found)
+					CloseHandle(probe);
+				const long long looked = Now();
+				job->openTicks += looked - openStart;
+				if (!found) {
+					++job->failures;
+					continue;
+				}
+				job->warmed[index].store(true, std::memory_order_release);
+				++job->files;
+				if ((looked - openStart) / ticksPerMs >= slowWarmOpenMs)
+					++job->slowOpens;
+				continue;
+			}
 			HANDLE file = CreateFileW(job->paths[index].c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_RANDOM_ACCESS, nullptr);
 			const long long opened = Now();
 			job->openTicks += opened - openStart;
@@ -1011,23 +1299,18 @@ namespace {
 			const double ms = (end - job->listedTicks) / ticksPerMs;
 			LOG_INFO("(ENUMERATION) Boot warm-up " << (job->stop.load() ? "stopped" : "done") << ": " << files << " of " << total << " files warmed in " << ms
 				<< " ms (" << (ms > 0.0 ? files * 1000.0 / ms : 0.0) << " files/s), opening " << job->openTicks.load() / ticksPerMs << " ms summed over the threads, "
-				<< job->slowOpens.load() << " opens >= " << slowWarmOpenMs << " ms, " << job->failures.load() << " failed" << std::endl);
+				<< job->slowOpens.load() << " opens >= " << slowWarmOpenMs << " ms, " << job->failures.load() << " failed, "
+				<< job->covered.load() << " skipped as covered by the boot read cache" << std::endl);
 			std::vector<std::wstring>().swap(job->paths);
 		}
 		job->Release();
 		return 0;
 	}
 
-	// Lists the dlc folder, then becomes one of the warm-up threads and starts the others.
 	DWORD WINAPI BootListMain(LPVOID param) {
 		BootJob* job = static_cast<BootJob*>(param);
 		SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
-		wchar_t exe[MAX_PATH]{};
-		GetModuleFileNameW(nullptr, exe, MAX_PATH);
-		std::wstring folder(exe);
-		const size_t slash = folder.find_last_of(L"\\/");
-		folder = (slash == std::wstring::npos ? L"" : folder.substr(0, slash + 1)) + L"dlc";
-		ListDlcFolder(folder, 0, job->paths);
+		ListDlcFolder(PathNextToGame(L"dlc").wstring(), 0, job->paths);
 
 		const size_t count = job->paths.size();
 		job->hashes.reserve(count);
@@ -1039,6 +1322,13 @@ namespace {
 		job->warmed.reset(new std::atomic<bool>[count]);
 		for (size_t i = 0; i < count; ++i)
 			job->warmed[i].store(false, std::memory_order_relaxed);
+		// A complete cache needs metadata warming only; avoid competing with boot reads.
+		EnumerationCache::Load();
+		const size_t cached = EnumerationCache::LoadedCount();
+		if (count && cached * 100 >= count * 80) {
+			job->metadataOnly = true;
+			LOG_INFO("(ENUMERATION) Boot warm-up opens the files without reading them: the cache covers " << cached << " of " << count << " psarcs" << std::endl);
+		}
 		job->listedTicks = Now();
 		job->listed.store(true, std::memory_order_release);
 		LOG_INFO("(ENUMERATION) Boot warm-up: " << count << " psarcs listed in " << (job->listedTicks - job->startTicks) / ticksPerMs << " ms, opening them on "
@@ -1053,35 +1343,42 @@ namespace {
 				continue;
 			}
 			job->refs.fetch_sub(1, std::memory_order_acq_rel);
-			job->running.fetch_sub(1, std::memory_order_acq_rel);	// This thread is still running, so it's never the last one here.
+			// This running thread keeps the worker count above zero.
+			job->running.fetch_sub(1, std::memory_order_acq_rel);
 		}
 		return BootWarmupMain(job);
 	}
 
-	void StartBootWarmup() {
+	bool StartBootWarmup() {
 		if (!bootWarmup || bootJob)
-			return;
+			return true;
 		BootJob* job = new BootJob;
 		job->startTicks = Now();
-		job->refs.store(2, std::memory_order_release);	// The list thread and bootJob.
+		job->refs.store(2, std::memory_order_release);
 		HANDLE thread = CreateThread(nullptr, warmupStackSize, BootListMain, job, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
 		if (!thread) {
 			LOG_WARNING("(ENUMERATION) Boot warm-up thread couldn't start (error " << GetLastError() << ")" << std::endl);
 			delete job;
-			return;
+			return false;
 		}
 		CloseHandle(thread);
 		bootJob = job;
+		return true;
 	}
 
-	// At the scan start, on the game thread: marks what the boot warm-up warmed as warm in the scan's job (if there is one) and
-	// stops it. Threads still in an open finish it and exit.
+	// Transfer warmed flags on the game thread, then stop boot workers after their current I/O.
 	void HandOffBootWarmup() {
 		BootJob* job = bootJob;
 		if (!job)
 			return;
 		bootJob = nullptr;
 		job->stop.store(true, std::memory_order_release);
+		if (EnumerationPreparation::IsInstalled()) {
+			LOG_INFO("(ENUMERATION) Boot warm-up stopped for worker preparation: "
+				<< job->files.load() << " files warmed" << std::endl);
+			job->Release();
+			return;
+		}
 		if (!job->listed.load(std::memory_order_acquire)) {
 			LOG_INFO("(ENUMERATION) Boot warm-up was still listing the dlc folder when the scan started, the scan's warm-up does it all" << std::endl);
 			job->Release();
@@ -1099,7 +1396,7 @@ namespace {
 
 		unsigned int marked = 0;
 		PrefetchJob* prefetch = prefetchJob;
-		if (prefetch) {
+		if (prefetch && !EnumerationPreparation::IsInstalled()) {
 			const long long now = Now();
 			for (size_t i = 0; i < prefetch->paths.size(); ++i) {
 				if (!std::binary_search(warmedHashes.begin(), warmedHashes.end(), QueuedPathHash(prefetch->paths[i])))
@@ -1115,18 +1412,18 @@ namespace {
 		job->Release();
 	}
 
-	// ---- Waiting for warm files ----
-	// The game thread installs a file only once the warm-up has been through it (or failed on it), so a scanner's first-open cost
-	// lands on a warm-up thread. Opening it cold here would cost the same scan anyway, just on the game thread.
+	// Wait for worker readiness or failure so cold opens stay off the game thread.
 
-	unsigned int warmWaitIndex = ~0u;		// The file the game thread is waiting for, ~0 = none.
+	// ~0 means no pending file.
+	unsigned int warmWaitIndex = ~0u;
 	long long warmWaitStart = 0;
 	bool warmWaitTimedOut = false;
-	unsigned int warmWaitFiles = 0;			// Files the game thread had to wait for.
-	unsigned int warmWaitTimeouts = 0;		// Of those, ones it gave up on after maxWarmWaitMs.
-	double warmWaitMs = 0.0;				// Time spent waiting, summed over those files.
-	unsigned int stockHolds = 0;			// Ticks where the game's own install was held (StockInstallThunk).
+	unsigned int warmWaitFiles = 0;
+	unsigned int warmWaitTimeouts = 0;
+	double warmWaitMs = 0.0;
+	unsigned int stockHolds = 0;
 	bool warmOrderMismatchLogged = false;
+	bool preparedWaitFallbackLogged = false;
 
 	void EndWarmWait(long long now) {
 		if (warmWaitIndex == ~0u)
@@ -1135,11 +1432,10 @@ namespace {
 		warmWaitIndex = ~0u;
 	}
 
-	// False while the next file to install hasn't been warmed yet and a warm-up thread is still on its way to it.
 	bool IsNextWarm(const unsigned char* service) {
 		PrefetchJob* job = prefetchJob;
 		const long long now = Now();
-		if (!draining || !job || job->stop.load(std::memory_order_acquire) || job->endTicks.load(std::memory_order_acquire)
+		if (preparationFallbackToStock || !draining || !job || job->stop.load(std::memory_order_acquire) || job->endTicks.load(std::memory_order_acquire)
 			|| !service[off_installing] || QueueLength(service) == 0) {
 			EndWarmWait(now);
 			return true;
@@ -1155,7 +1451,7 @@ namespace {
 		}
 		if (warmWaitIndex != index) {
 			EndWarmWait(now);
-			// The queue should be in the order the job was built from. If it isn't, waiting on the job could be waiting on the wrong file.
+			// Do not wait if the native queue differs from the prefetch job order.
 			if (NextQueuedPath(service) != job->paths[index]) {
 				if (!warmOrderMismatchLogged) {
 					warmOrderMismatchLogged = true;
@@ -1170,7 +1466,22 @@ namespace {
 		}
 		if (warmWaitTimedOut)
 			return true;
-		if ((now - warmWaitStart) / ticksPerMs >= maxWarmWaitMs) {
+		if (EnumerationWatchPolicy::WarmWaitExpired((now - warmWaitStart) / ticksPerMs)) {
+			if (EnumerationPreparation::IsInstalled()) {
+				preparationFallbackToStock = true;
+				maxPerTick = 0;
+				maxLoadsPerTick = 0;
+				job->stop.store(true, std::memory_order_release);
+				warmWaitTimedOut = true;
+				++warmWaitTimeouts;
+				EndWarmWait(now);
+				if (!preparedWaitFallbackLogged) {
+					preparedWaitFallbackLogged = true;
+					LOG_WARNING("(ENUMERATION) Worker preparation did not finish package #" << index << " within "
+						<< maxWarmWaitMs << " ms; fast drain disabled and stock installs resumed" << std::endl);
+				}
+				return true;
+			}
 			warmWaitTimedOut = true;
 			++warmWaitTimeouts;
 			LOG_INFO("(ENUMERATION) Waited " << maxWarmWaitMs << " ms for #" << index << " " << job->paths[index] << " to warm, the game opens it itself" << std::endl);
@@ -1179,15 +1490,8 @@ namespace {
 		return false;
 	}
 
-	// ---- Install timing ----
-	// Every install the drain does is split into:
-	//   stat      the rescan snapshot's file attribute lookup (GetFileAttributesEx on the psarc, before the install)
-	//   open+read from the install step's start until package registration starts: opening the psarc, reading its header, TOC and
-	//             appid entry. On a cold HDD or under a real-time scanner, this is where the time goes.
-	//   register  package registration (CPU: building the package, VFS mounts; the shader scan is skipped)
-	//   after     from registration to the end of the install step
-	// plus the game thread's CPU time over the whole install, so "blocked" (wall - CPU) is time spent waiting on something.
-	// Installs that never reach registration (refused: not owned, duplicate, unreadable) charge everything to open+read.
+	// Split install time into stat, open/read, registration and post-registration work.
+	// Installs that never register charge all remaining time to open/read.
 
 	constexpr double slowInstallMs = 50.0;
 	constexpr unsigned int maxSlowInstallLogs = 100;
@@ -1201,10 +1505,11 @@ namespace {
 		double totalMs = 0.0;
 		double statMs = 0.0;
 		double openReadMs = 0.0;
-		double existsMs = 0.0;		// Of open+read, the existence check (opens and closes the file, reads nothing).
+		double existsMs = 0.0;
 		double registerMs = 0.0;
 		double afterMs = 0.0;
-		double cpuMs = -1.0;		// -1 = unknown.
+		// -1 means unknown.
+		double cpuMs = -1.0;
 		bool reachedRegister = false;
 		bool registered = false;
 		double prefetchedMsBefore = -3.0;
@@ -1221,7 +1526,7 @@ namespace {
 		double afterMs = 0.0;
 		double cpuMs = 0.0;
 		unsigned int cpuKnown = 0;
-		double cpuKnownTotalMs = 0.0;	// Wall time of the installs with a known CPU time.
+		double cpuKnownTotalMs = 0.0;
 		double maxMs = 0.0;
 		unsigned int slow = 0;
 
@@ -1245,7 +1550,6 @@ namespace {
 		double Avg(double sum) const { return installs ? sum / installs : 0.0; }
 		double BlockedShare() const { return cpuKnownTotalMs > 0.0 ? 1.0 - (std::min)(1.0, cpuMs / cpuKnownTotalMs) : -1.0; }
 
-		// "avg 4.2 ms (stat 0.1, open+read 3.0, register 1.0, after 0.1; CPU 1.1, blocked 3.1 = 74%), max 12 ms, 0 >= 50 ms"
 		std::string Describe() const {
 			std::ostringstream out;
 			out << "avg " << Avg(totalMs) << " ms (stat " << Avg(statMs) << ", open+read " << Avg(openReadMs) << " (exists check " << Avg(existsMs) << ")" << ", register " << Avg(registerMs)
@@ -1263,37 +1567,36 @@ namespace {
 		}
 	};
 
-	// Per scan.
 	TimingSums scanTiming;
 	TimingSums timingByActivity[3];
-	TimingSums timingPrefetched;		// The read-ahead had read the file before the install.
-	TimingSums timingNotPrefetched;		// It hadn't (or there was no read-ahead).
+	TimingSums timingPrefetched;
+	TimingSums timingNotPrefetched;
 	unsigned int installHistogram[histogramBuckets]{};
-	std::vector<InstallTiming> slowest;	// Top topSlowInstalls, slowest first.
+	std::vector<InstallTiming> slowest;
 	unsigned int slowInstallLogs = 0;
-	double stockTickMs = 0.0;			// The game's own tick (which does one install itself), while scanning.
+	double stockTickMs = 0.0;
 	unsigned int stockTicks = 0;
-	double loadStepMs = 0.0;			// The extra load-stage steps the drain runs.
+	double loadStepMs = 0.0;
 
-	// Per progress window (~1 s).
 	struct ProgressWindow {
-		unsigned int ticks = 0;			// Game ticks (frames) seen.
-		unsigned int installs = 0;		// Installs done by the drain.
-		unsigned int budgetStops = 0;	// Ticks where the install loop stopped on the time budget.
-		unsigned int ceilingStops = 0;	// Ticks where it stopped on the open file ceiling.
-		unsigned int warmStops = 0;		// Ticks where it stopped to wait for the next file to be warmed.
-		unsigned int stockHolds = 0;	// Ticks where the game's own install was held for the same reason.
-		unsigned int warmInstalls = 0;	// Drained installs of files the warm-up had been through.
+		unsigned int ticks = 0;
+		unsigned int installs = 0;
+		unsigned int budgetStops = 0;
+		unsigned int ceilingStops = 0;
+		unsigned int warmStops = 0;
+		unsigned int stockHolds = 0;
+		unsigned int warmInstalls = 0;
 		double warmInstallMs = 0.0;
-		unsigned int loads = 0;			// Extra load-stage steps.
-		double drainMs = 0.0;			// Time spent in the drain.
-		double installMs = 0.0;			// Of that, time spent in installs.
-		double loadMs = 0.0;			// Of that, time spent in the extra load-stage steps.
-		double stockTickMs = 0.0;		// The game's own tick, outside the drain.
-		double maxFrameMs = 0.0;		// Longest gap between two ticks.
+		unsigned int loads = 0;
+		double drainMs = 0.0;
+		double installMs = 0.0;
+		double loadMs = 0.0;
+		double stockTickMs = 0.0;
+		double maxFrameMs = 0.0;
 		long long lastTickStart = 0;
 		TimingSums timing;
-		unsigned int prefetchFiles = 0;	// Prefetch counters at the window's start, for the per-window deltas.
+		// Window-start snapshots allow per-window prefetch deltas.
+		unsigned int prefetchFiles = 0;
 		long long prefetchIoTicks = 0;
 		long long prefetchOpenTicks = 0;
 	};
@@ -1359,10 +1662,25 @@ namespace {
 		}
 	}
 
-	// Installs the next queued entry through the install step, remembers it for the next rescan if it registered, and times it.
+	// Balance hook scope even when native code reaches TryDrain through SEH.
+	long long InstallPrepared(unsigned char* service, EnumerationPreparation::Prepared* prepared) {
+		long long ioTicks = 0;
+		EnumerationPreparation::Begin(prepared);
+		__try {
+			CallInstallNext(service);
+		}
+		__finally {
+			if (AbnormalTermination()) EnumerationPreparation::NoteInstallFault();
+			ioTicks = EnumerationPreparation::End();
+		}
+		return ioTicks;
+	}
+
+
 	void InstallNext(unsigned char* service, bool countExtra) {
 		InstallTiming t;
 		t.index = NextInstallIndex(service);
+		const unsigned int preparedIndex = t.index;
 		t.path = std::string(NextQueuedPath(service));
 		t.activity = CurrentPrefetchActivity();
 		const long long start = Now();
@@ -1371,7 +1689,7 @@ namespace {
 
 		std::string line;
 		if (rescanSkip)
-			line = SnapshotLine(t.path);
+			line = PreparedSnapshot(service);
 		const long long callStart = Now();
 		lastInstallRegistered = false;
 		inInstallRegister = 0;
@@ -1380,18 +1698,21 @@ namespace {
 		existsTicks = 0;
 		existsCalls = 0;
 		timingInstall = existsHooked;
-		CallInstallNext(service);
+		auto* prepared = NextPrepared(service);
+		const long long mainIoTicks = InstallPrepared(service, prepared);
+		if (prefetchJob && prefetchJob->rescanProbeOnly && preparedIndex < prefetchJob->probeFiles.size())
+			prefetchJob->probeFiles[preparedIndex].reset();
 		timingInstall = false;
 		const long long end = Now();
 		const unsigned long long cycles = ThreadCycles() - cyclesStart;
 
-		if (lastInstallRegistered) {
-			if (rescanSkip)
-				currentSnapshot.push_back(std::move(line));
+		// Skip unchanged duplicates on rescans; a fresh boot retries them if the original was removed.
+		if (rescanSkip) {
+			NoteInstalledPath(line, lastInstallRegistered);
+			currentSnapshot.push_back(std::move(line));
 		}
-		else if (countExtra) {
+		if (!lastInstallRegistered && countExtra)
 			++unregisteredInstalls;
-		}
 
 		t.totalMs = (end - start) / ticksPerMs;
 		t.statMs = (callStart - start) / ticksPerMs;
@@ -1406,16 +1727,17 @@ namespace {
 		}
 		t.registered = lastInstallRegistered;
 		t.existsMs = existsTicks / ticksPerMs;
+		(void)mainIoTicks;
 		const double cpuMs = CyclesToMs(cycles);
 		t.cpuMs = cpuMs < 0.0 ? -1.0 : (std::min)(cpuMs, t.totalMs);
 		if (t.activity == PrefetchActivity::Waiting && CurrentPrefetchActivity() == PrefetchActivity::Reading)
 			t.activity = PrefetchActivity::Reading;
 		RecordInstall(std::move(t));
+		if (prefetchJob && prepared)
+			prefetchJob->prepared[preparedIndex].reset();
 	}
 
-	// ---- Scan start / finish ----
 
-	// Packages spread over the queue, for the environment probe (which volumes the library is on).
 	std::vector<std::string> SamplePaths(const unsigned char* service, unsigned int count, unsigned int wanted) {
 		std::vector<std::string> paths;
 		const unsigned int samples = (std::min)(count, wanted);
@@ -1428,7 +1750,8 @@ namespace {
 
 	void LogSettings() {
 		LOG_INFO("(ENUMERATION) Settings: installs/tick " << maxPerTick << " (boot " << bootMaxPerTick << "), loads/tick " << maxLoadsPerTick << ", budget "
-			<< budgetMs << " ms (menus " << menuBudgetMs << ", boot " << bootBudgetMs << "), rescan skip " << (rescanSkip ? "on" : "off")
+			<< budgetMs << " ms (menus " << menuBudgetMs << ", boot " << bootBudgetMs
+			<< "), target " << targetFps << " fps, rescan skip " << (rescanSkip ? "on" : "off")
 			<< ", shader scan skip " << (skipShaderScan ? "on" : "off") << " (hooked " << (shaderScanHooked ? "yes" : "no") << "), early scan "
 			<< (requestEarly ? "on" : "off") << " (max " << earlyMaxPackages << "), prefetch " << prefetchKb << " KB " << (prefetchForced ? "always" : "HDD only")
 			<< ", CRT stream limit " << crtStreamLimit << ", open file ceiling " << openFileCeiling << ", register hook " << (registerHooked ? "yes" : "no")
@@ -1436,11 +1759,7 @@ namespace {
 			<< ", boot warm-up " << (bootWarmup ? "on" : "off") << std::endl);
 	}
 
-	// ---- Progress display for rescans ----
-	// The game re-requests a scan while the first one runs; it's held back and runs the moment the first finishes. That rescan
-	// pops every unchanged entry without opening it and ends silently, but resetting the display at its start used to cut the
-	// first scan's "UPDATED!" off after a few ms. So a rescan only takes over the display once it installs something (a new
-	// or changed package); a rescan that installs nothing leaves the previous display as it was.
+	// A rescan takes over progress only when it installs a changed or new package.
 	bool progressDeferred = false;
 
 	void PublishProgressStart() {
@@ -1456,7 +1775,6 @@ namespace {
 		progressActive.store(true, std::memory_order_release);
 	}
 
-	// Called before each drained install. The first one of a deferred rescan takes over the display.
 	void EndProgressDeferral() {
 		if (!progressDeferred)
 			return;
@@ -1466,8 +1784,14 @@ namespace {
 	}
 
 	void Start(unsigned char* service, long long now) {
+		longestFrameMs = 0.0;
+		EnumerationPreparation::ResetIndexStats();
+		EnumerationPreparation::ResetMapperRestore();
+		scanCacheGeneration = EnumerationCache::BeginMapperRefsScan();
 		draining = true;
 		drainStartTicks = now;
+		scanBudgetSumMs = 0.0;
+		scanBudgetFrames = 0;
 		lastProgressLogTicks = now;
 		window = ProgressWindow{};
 		queueAtStart = QueueLength(service);
@@ -1482,6 +1806,7 @@ namespace {
 		queueEmptyTicks = 0;
 		waitingAtQueueEmpty = 0;
 		unchangedSkipped = 0;
+		returnedUnregistered = 0;
 		slowPrefetchWindows = 0;
 		warmWaitIndex = ~0u;
 		warmWaitFiles = 0;
@@ -1490,6 +1815,7 @@ namespace {
 		stockHolds = 0;
 		warmOrderMismatchLogged = false;
 		scanTiming = TimingSums{};
+		nextInstallEstimateMs = 0.0;
 		for (TimingSums& sums : timingByActivity)
 			sums = TimingSums{};
 		timingPrefetched = TimingSums{};
@@ -1500,44 +1826,71 @@ namespace {
 		stockTickMs = 0.0;
 		stockTicks = 0;
 		loadStepMs = 0.0;
-		// Not cleared here: the game's own install step already installed (and recorded) the first entry this tick.
+		// Hold native installation while worker preparation controls the queue.
 		currentSnapshot.reserve(queueAtStart);
 		CountPackages(packagesAtStart, dlcAtStart);
 		CalibrateCycles();
 		gameThreadId = GetCurrentThreadId();
 
-		// Also read by the prefetch thread, so it's kept current even while the display is deferred.
+		// Keep this current for the prefetch thread even while display updates are deferred.
 		progressRemaining.store(queueAtStart, std::memory_order_release);
-		// A rescan leaves the display alone until it installs something (see "Progress display for rescans").
 		progressDeferred = rescanSkip && lastSnapshotComplete;
+		rescanDeferredPaths.clear();
 		if (!progressDeferred)
 			PublishProgressStart();
 
 		LOG_INFO("(ENUMERATION) Scan " << scanCount + 1 << " start: queue=" << queueAtStart << " extra/tick=" << EffectiveMaxPerTick() << " loads/tick=" << maxLoadsPerTick
-			<< " budget=" << EffectiveBudgetMs() << " ms, open files=" << OpenCrtFiles() << ", waiting loads=" << WaitingLoads() << ", packages " << packagesAtStart
+			<< " budget=" << EffectiveBudgetMs() << " ms, avg budget=n/a, reached fps=n/a, target fps=" << targetFps << ", open files=" << OpenCrtFiles() << ", waiting loads=" << WaitingLoads() << ", packages " << packagesAtStart
 			<< " (dlc " << dlcAtStart << "), " << (rescanSkip && lastSnapshotComplete ? "rescan: " + std::to_string(knownEntries.size()) + " entries known from the last scan" : std::string("first scan this session"))
-			<< ", " << (mainMenuSeen.load(std::memory_order_relaxed) ? "in menus" : "before the main menu") << ", " << EnumerationEnvironment::MemoryLine() << std::endl);
+			<< ", " << (mainMenuSeen.load(std::memory_order_acquire) ? "in menus" : "before the main menu") << ", " << EnumerationEnvironment::MemoryLine() << std::endl);
 		if (scanCount == 0) {
 			LogSettings();
 			EnumerationEnvironment::LogAsync(SamplePaths(service, queueAtStart, 32));
+			EnumerationCache::Load();
+			bootCacheMisses = 0;
+			for (unsigned int index = 0; index < queueAtStart; ++index) {
+				if (!EnumerationCache::FindByPath(QueuedPath(service, index)))
+					++bootCacheMisses;
+			}
+
+			const auto begin = *reinterpret_cast<const uintptr_t*>(service + off_queueBegin);
+			const unsigned int priorityCount = EnumerationBootPriority::PartitionEngineStringQueue(
+				reinterpret_cast<unsigned char*>(begin), queueAtStart,
+				[service](unsigned int index) {
+					const std::string_view path = QueuedPath(service, index);
+					if (const auto* record = EnumerationCache::FindByPath(path)) {
+						return EnumerationBootPriority::IsNonSongManifestNames(
+							std::string_view(reinterpret_cast<const char*>(record->names.data()), record->names.size()));
+					}
+					return EnumerationBootPriority::IsLikelyNonSongPath(path);
+				});
+			bootPriorityGate.OnBootScanStart(queueAtStart, priorityCount);
+			PublishBootPriorityPending();
+			if (priorityCount > 0)
+				LOG_INFO("(ENUMERATION) Prioritized " << priorityCount << " non-song package(s) to the front of boot scan 1" << std::endl);
 		}
 
-		// A rescan against a complete snapshot pops unchanged entries unopened, so reading them ahead would be wasted.
+		// Probe only changed rescan paths so a copy never stalls ready packages.
+		const bool rescanProbeOnly = rescanSkip && lastSnapshotComplete && stockInstallHooked && maxPerTick;
 		if (!(rescanSkip && lastSnapshotComplete))
 			StartPrefetch(service);
+		else if (rescanProbeOnly)
+			StartPrefetch(service, true);
 		else
 			LOG_INFO("(ENUMERATION) Prefetch skipped: rescan, unchanged entries are popped without being opened" << std::endl);
 		HandOffBootWarmup();
 		ResetWindow();
-		AssetLoadDrain::SetActive(true);
 
-		// Samples the game thread for the whole scan when RSMods_profiling.txt is next to the game.
-		samplerLabel = "enumeration_" + std::to_string(++scanCount);
-		SamplingProfiler::Start(GetCurrentThreadId(), samplerLabel.c_str());
+		++scanCount;
+		AssetLoadDrain::SetActive(maxPerTick != 0);
 	}
 
-	// Hint lines: a first reading of the numbers, so a log can be triaged at a glance. Heuristics, not verdicts.
+	// Log hints are heuristic diagnoses.
 	void LogHints() {
+		if (EnumerationPreparation::IsInstalled()) {
+			LOG_INFO("(ENUMERATION) Hint: worker preparation replaces TOC/appid reads and MD5; scan-time ownership is answered locally without platform queries; VFS opens, tree allocation, census writes and registration remain serialized. Individual native calls can exceed the scheduling budget." << std::endl);
+			return;
+		}
 		if (scanTiming.installs < 20) {
 			LOG_INFO("(ENUMERATION) Hint: too few drained installs (" << scanTiming.installs << ") to judge the install pace" << std::endl);
 			return;
@@ -1592,6 +1945,7 @@ namespace {
 	}
 
 	void LogScanSummary(double elapsedMs) {
+		EnumerationPreparation::LogMapperRestore();
 		if (scanTiming.installs == 0)
 			return;
 		LOG_INFO("(ENUMERATION) Install time over " << scanTiming.installs << " drained installs: " << scanTiming.Describe()
@@ -1634,13 +1988,32 @@ namespace {
 	void LogScanDone(unsigned int total, unsigned int dlc, unsigned int newDlc);
 
 	void Finish() {
+		LOG_INFO("(BOOT DRAIN) scan=" << scanCount
+			<< " menuSeen=" << mainMenuSeenSeconds.load(std::memory_order_acquire)
+			<< " assetStepsAtFinish=" << AssetLoadDrain::ExtraSteps()
+			<< " longestFrameMs=" << longestFrameMs << std::endl);
 		draining = false;
-		SamplingProfiler::Stop(samplerLabel.c_str());
+		if (scanCount == 1) {
+			bootPriorityGate.OnBootScanEnd();
+			PublishBootPriorityPending();
+		}
+		EnumerationPreparation::LogIndexStats();
+		LazyVfs::Report("scan done");
 		EndWarmWait(Now());
 		StopPrefetch();
-		AssetLoadDrain::SetActive(false);
+		EnumerationCache::MapperRefsScanEnded(scanCacheGeneration);
+		// Transition assets can outlast the package queue.
+		const bool menuReady = mainMenuReady.load(std::memory_order_acquire);
+		const bool batchTransition = maxPerTick && !menuReady;
+		AssetLoadDrain::SetActive(batchTransition);
+		if (menuReady)
+			LazyVfs::DisableExistsCache();
 		if (rescanSkip) {
 			std::sort(currentSnapshot.begin(), currentSnapshot.end());
+			if (lastSnapshotComplete) {
+				for (auto& path : EnumerationWatchPolicy::VanishedPaths(knownEntries, currentSnapshot, rescanDeferredPaths))
+					vanishedPaths.insert(std::move(path));
+			}
 			knownEntries = std::move(currentSnapshot);
 			currentSnapshot.clear();
 			lastSnapshotComplete = true;
@@ -1650,15 +2023,14 @@ namespace {
 		unsigned int dlc = 0;
 		CountPackages(total, dlc);
 		const unsigned int registered = total >= packagesAtStart ? total - packagesAtStart : 0;
-		const unsigned int newDlc = dlc >= dlcAtStart ? dlc - dlcAtStart : 0;
+		const unsigned int newDlc = EnumerationWatchPolicy::NewDlcCount(scanCount, dlc, dlcAtStart, bootCacheMisses);
 
-		// Nothing new: the game's own re-request at boot stays silent, and a later one shows "UP TO DATE" briefly.
-		const bool nothingNew = registered == 0 && unchangedSkipped > 0;
-		const bool silentScan = nothingNew && !mainMenuSeen.load(std::memory_order_relaxed);
+		// Keep empty boot rescans silent; show UP TO DATE for later requests.
+		const bool nothingNew = registered == 0 && unchangedSkipped > 0 && rescanDeferredPaths.empty();
+		const bool silentScan = nothingNew && !mainMenuSeen.load(std::memory_order_acquire);
 
 		progressRemaining.store(0, std::memory_order_release);
 		if (progressDeferred && silentScan) {
-			// A rescan that installed nothing: whatever the display shows (the previous scan's "UPDATED!") stays as it was.
 			progressDeferred = false;
 			LOG_INFO("(ENUMERATION) Silent rescan, nothing new: the progress display was left as it was" << std::endl);
 		}
@@ -1667,6 +2039,25 @@ namespace {
 			PublishProgressEnd(registered, dlc, newDlc, nothingNew, silentScan);
 		}
 		LogScanDone(total, dlc, newDlc);
+		if (!rescanDeferredPaths.empty()) {
+			LOG_INFO("(ENUMERATION) Deferred " << rescanDeferredPaths.size()
+				<< " locked or changing packages until they are readable" << std::endl);
+			EnumerationMod::RequestFollowUpScan(std::move(rescanDeferredPaths));
+			rescanDeferredPaths.clear();
+		}
+		const bool menuStarted = menuReady || mainMenuSeen.load(std::memory_order_acquire);
+		const bool addedPackages = registered > 0 || extraInstalls > unregisteredInstalls;
+		if (EnumerationWatchPolicy::ShouldArmRefresh(scanCount, menuStarted, addedPackages))
+			songListRefreshArmed = true;
+		if (scanCount > 1 && returnedUnregistered > 0) {
+			songListRefreshArmed = true;
+			clearFailedKeysArmed = true;
+		}
+#ifdef _DEBUG
+		LOG_DEBUG("(BOOT DRAIN) package loads finished, menuStarted=" << menuStarted
+			<< " menuReady=" << menuReady << " refreshArmed=" << songListRefreshArmed
+			<< " assetBatching=" << batchTransition << std::endl);
+#endif
 	}
 
 	void PublishProgressEnd(unsigned int registered, unsigned int dlc, unsigned int newDlc, bool nothingNew, bool silentScan) {
@@ -1674,9 +2065,9 @@ namespace {
 		progressRegistered.store(registered, std::memory_order_release);
 		progressTotalDlc.store(dlc, std::memory_order_release);
 		progressNewDlc.store(newDlc, std::memory_order_release);
-		// Every request queues the whole dlc folder, so files beyond the registered DLC count are the ones the game refused
-		// (duplicate DLC keys, not owned, unreadable).
-		progressNotRegistered.store(queueAtStart > dlc ? queueAtStart - dlc : 0, std::memory_order_release);
+		// Queued paths beyond the registered count include duplicates, unowned and unreadable packages.
+		const unsigned int accepted = registered + unchangedSkipped;
+		progressNotRegistered.store(queueAtStart > accepted ? queueAtStart - accepted : 0, std::memory_order_release);
 		progressElapsedSeconds.store(MsSince(drainStartTicks) / 1000.0, std::memory_order_release);
 		progressUpToDate.store(nothingNew, std::memory_order_release);
 		progressActive.store(!silentScan, std::memory_order_release);
@@ -1685,14 +2076,18 @@ namespace {
 	}
 
 	void LogScanDone(unsigned int total, unsigned int dlc, unsigned int newDlc) {
+		LOG_INFO("(ENUMERATION) Scan process clock: " << ProcessSeconds() << " s after launch" << std::endl);
 		const double elapsed = MsSince(drainStartTicks);
 		const double installPhase = queueEmptyTicks ? (queueEmptyTicks - drainStartTicks) / ticksPerMs : elapsed;
 		LOG_INFO("(ENUMERATION) Scan done: " << queueAtStart << " queued, " << extraInstalls << " installed by the drain over " << drainTicks << " ticks, "
-			<< elapsed << " ms (installs " << installPhase << " ms, then " << waitingAtQueueEmpty << " loads still waiting, " << extraLoads << " extra load ticks), "
+			<< elapsed << " ms (installs " << installPhase << " ms, then " << waitingAtQueueEmpty << " loads waiting at queue empty, " << extraLoads << " extra load ticks), "
 			<< "packages total=" << total << " dlc=" << dlc << " (new " << newDlc << "), drained installs that did not register=" << unregisteredInstalls
 			<< ", open files now=" << OpenCrtFiles() << " peak=" << peakOpenFiles << " ceiling pauses=" << ceilingPauses
 			<< ", unchanged entries popped unopened=" << unchangedSkipped << ", shader scans skipped=" << shaderScansSkipped
-			<< ", requests held back=" << droppedRequests << ", " << EnumerationEnvironment::MemoryLine() << std::endl);
+			<< ", avg budget=" << (scanBudgetFrames ? scanBudgetSumMs / scanBudgetFrames : 0.0)
+			<< " ms, reached fps=" << (elapsed > 0.0 ? 1000.0 * drainTicks / elapsed : 0.0)
+			<< ", target fps=" << targetFps << ", budget restored=" << EffectiveBudgetMs() << " ms, requests held back=" << droppedRequests << ", " << EnumerationEnvironment::MemoryLine() << std::endl);
+		EnumerationOwnership::Log();
 		LogScanSummary(elapsed);
 	}
 
@@ -1706,7 +2101,7 @@ namespace {
 			<< " ms/tick of " << budget << " ms budget, " << (window.installs ? window.installMs / window.installs : 0.0) << " ms/install, "
 			<< window.budgetStops << " budget stops, " << window.ceilingStops << " ceiling stops, " << window.warmStops << " warm-up waits, "
 			<< window.stockHolds << " stock installs held, " << PrefetchStatus(consumed)
-			<< (mainMenuSeen.load(std::memory_order_relaxed) ? ", in menus" : "") << std::endl);
+			<< (mainMenuSeen.load(std::memory_order_acquire) ? ", in menus" : "") << std::endl);
 
 		std::ostringstream detail;
 		if (window.timing.installs)
@@ -1726,27 +2121,34 @@ namespace {
 	}
 
 	void Drain(unsigned char* service) {
-		const bool installing = service[off_installing] && QueueLength(service) > 0;
+		const unsigned int queued = QueueLength(service);
+		const bool installing = service[off_installing] && queued > 0;
 		const bool loading = WaitingLoads() > 0 || IsLoadSlotBusy(service);
-		if (draining && !installing && !loading) {
+		if (draining && queued == 0 && !loading) {
 			Finish();
 			return;
 		}
 		if (!draining && !installing)
 			return;
 
-		const long long start = Now();
+		const long long start = frameStartTicks ? frameStartTicks : Now();
+		const long long workStart = Now();
 		if (!draining)
-			Start(service, start);
+			Start(service, Now());
 		++drainTicks;
 		++window.ticks;
-		if (window.lastTickStart)
+		if (window.lastTickStart) {
 			window.maxFrameMs = (std::max)(window.maxFrameMs, (start - window.lastTickStart) / ticksPerMs);
+			longestFrameMs = (std::max)(longestFrameMs, (start - window.lastTickStart) / ticksPerMs);
+		}
 		window.lastTickStart = start;
 		const double budget = EffectiveBudgetMs();
+		scanBudgetSumMs += budget;
+		++scanBudgetFrames;
 
-		// Loads first, within half the budget. They're cheap (~0.5 ms) and keep the open streams and the waiting list short.
+		// Advance loads before installs to release streams within the shared budget.
 		unsigned int loads = 0;
+		const long long loadStart = Now();
 		while (loads < maxLoadsPerTick && (WaitingLoads() > 0 || IsLoadSlotBusy(service))) {
 			if (MsSince(start) >= budget * 0.5)
 				break;
@@ -1755,14 +2157,19 @@ namespace {
 		}
 		extraLoads += loads;
 		window.loads += loads;
-		const double loadMs = MsSince(start);
+		const double loadMs = MsSince(loadStart);
 		window.loadMs += loadMs;
 		loadStepMs += loadMs;
 
 		unsigned int done = 0;
-		const unsigned int perTick = EffectiveMaxPerTick();
-		while (done < perTick && service[off_installing] && QueueLength(service) > 0) {
-			if (MsSince(start) >= budget) {
+		// The first boot scan uses its per-tick cap and budget; earlier rescans can burst.
+		const bool passAll = !(scanCount == 1 && !mainMenuReady.load(std::memory_order_acquire))
+			&& !mainMenuSeen.load(std::memory_order_acquire)
+			&& !UplayLoginMod::IsSourceProfileLoading();
+		const unsigned int perTick = passAll ? 0xFFFFFFFFu : EffectiveMaxPerTick();
+		while (!preparationFallbackToStock && done < perTick && service[off_installing] && QueueLength(service) > 0) {
+			if (!passAll && (MsSince(start) >= budget
+				|| (done && MsSince(start) + nextInstallEstimateMs > budget))) {
 				++window.budgetStops;
 				break;
 			}
@@ -1771,16 +2178,26 @@ namespace {
 				++window.ceilingStops;
 				break;
 			}
-			if (SkipIfKnown(service))
-				continue;
 			if (!IsNextWarm(service)) {
 				++window.warmStops;
 				break;
 			}
+			const unsigned int index = NextInstallIndex(service);
+			if (SkipInvalidPackage(service))
+				continue;
+			if (SkipIfKnown(service)) {
+				if (prefetchJob && index < prefetchJob->prepared.size())
+					prefetchJob->prepared[index].reset();
+				continue;
+			}
+			if (SkipIfRetryable(service))
+				continue;
 			EndProgressDeferral();
 			const long long installStart = Now();
 			InstallNext(service, true);
-			window.installMs += MsSince(installStart);
+			const double installMs = MsSince(installStart);
+			nextInstallEstimateMs = (std::max)(installMs, nextInstallEstimateMs * 0.9);
+			window.installMs += installMs;
 			++done;
 		}
 		extraInstalls += done;
@@ -1792,6 +2209,10 @@ namespace {
 		}
 
 		const unsigned int remaining = QueueLength(service);
+		if (scanCount == 1) {
+			bootPriorityGate.OnBootScanProgress(remaining, WaitingLoads() > 0 || IsLoadSlotBusy(service));
+			PublishBootPriorityPending();
+		}
 		progressRemaining.store(remaining, std::memory_order_release);
 		if (!progressDeferred) {
 			progressProcessed.store(queueAtStart >= remaining ? queueAtStart - remaining : 0, std::memory_order_release);
@@ -1800,9 +2221,17 @@ namespace {
 			unsigned int liveDlc = 0;
 			CountPackages(liveTotal, liveDlc);
 			progressTotalDlc.store(liveDlc, std::memory_order_release);
+			const unsigned int registered = liveTotal >= packagesAtStart ? liveTotal - packagesAtStart : 0;
+			const unsigned int consumed = queueAtStart >= remaining ? queueAtStart - remaining : 0;
+			progressRegistered.store(registered, std::memory_order_release);
+			progressNewDlc.store(
+				EnumerationWatchPolicy::NewDlcCount(scanCount, liveDlc, dlcAtStart, bootCacheMisses),
+				std::memory_order_release);
+			progressNotRegistered.store(consumed > registered + unchangedSkipped
+				? consumed - registered - unchangedSkipped : 0, std::memory_order_release);
 		}
 
-		window.drainMs += MsSince(start);
+		window.drainMs += MsSince(workStart);
 		const double windowMs = MsSince(lastProgressLogTicks);
 		if (windowMs >= 1000.0) {
 			lastProgressLogTicks = Now();
@@ -1816,17 +2245,21 @@ namespace {
 	}
 
 	void DrainFailed() {
+		bootPriorityGate.OnBootScanEnd();
+		PublishBootPriorityPending();
 		maxPerTick = 0;
 		maxLoadsPerTick = 0;
+		EnumerationPreparation::End();
+		timingInstall = false;
+		StopPrefetch();
+		AssetLoadDrain::SetActive(false);
+		LazyVfs::DisableExistsCache();
+		progressActive.store(false, std::memory_order_release);
 		LOG_ERROR("(ENUMERATION) Exception while draining, the drain is off for this session" << std::endl);
 	}
 
-	// ---- Scan requests ----
 
-	// Early scan (FastEnumerationEarlyScan, off by default). Asks for the scan at the DLC service's first tick, while the title
-	// screen waits, instead of when the game asks after the profile screens. The song list is then complete when the menu comes
-	// up, but measured with profile autoload the menu came up 2 s later, so it's opt in. A library over FastEnumerationEarlyScanMax
-	// packages is left to the stock timing, since a boot time scan holds the boot flow.
+	// Size-limit early scan requests to avoid holding the boot flow.
 	bool earlyRequested = false;
 	bool earlyCompleted = false;
 
@@ -1855,12 +2288,7 @@ namespace {
 	}
 
 	bool IsEarlyScanAffordable() {
-		wchar_t exe[MAX_PATH]{};
-		GetModuleFileNameW(nullptr, exe, MAX_PATH);
-		std::wstring folder(exe);
-		const size_t slash = folder.find_last_of(L"\\/");
-		folder = (slash == std::wstring::npos ? L"" : folder.substr(0, slash + 1)) + L"dlc";
-		const unsigned int count = CountDlcPsarcs(folder, earlyMaxPackages + 1);
+		const unsigned int count = CountDlcPsarcs(PathNextToGame(L"dlc").wstring(), earlyMaxPackages + 1);
 		const bool affordable = count <= earlyMaxPackages;
 		LOG_INFO("(ENUMERATION) dlc folder holds " << (affordable ? "" : "more than ") << (affordable ? count : earlyMaxPackages)
 			<< " psarcs, early scan " << (affordable ? "on" : "off") << std::endl);
@@ -1880,9 +2308,7 @@ namespace {
 		LOG_INFO("(ENUMERATION) Scan requested early, at the DLC service's first tick" << std::endl);
 	}
 
-	// The scan setup refuses while a scan is installing and the tick then leaves the request set, so the game rescans the moment the
-	// current scan empties its queue, before the load stage (and the drain's scan) has finished. A request that arrives mid
-	// scan is held back instead and raised again once the scan is done. With the rescan skip, that rescan only opens new files.
+	// Defer mid-scan requests until both installation and loading finish.
 	bool deferredRequest = false;
 
 	void DeferRequestDuringScan(unsigned char* service) {
@@ -1902,8 +2328,7 @@ namespace {
 		service[off_enabled] = 1;
 	}
 
-	// The game asks for a scan at every sign-in. Once the early scan has completed, those are answered by clearing the request.
-	// Requests from ForceEnumeration (keybind or automatic) always go through.
+	// Suppress redundant sign-in requests after an early scan; explicit rescan requests still run.
 	std::atomic<bool> manualRequest = false;
 	unsigned int signInRequestsDropped = 0;
 
@@ -1912,7 +2337,7 @@ namespace {
 			return;
 		if (manualRequest.exchange(false))
 			return;
-		if (!requestEarly || !earlyCompleted || draining || !onSignInScreen.load(std::memory_order_relaxed))
+		if (!requestEarly || !earlyCompleted || draining || !onSignInScreen.load(std::memory_order_acquire))
 			return;
 		service[off_request] = 0;
 		service[off_enabled] = 1;
@@ -1920,15 +2345,21 @@ namespace {
 			LOG_INFO("(ENUMERATION) Game's sign-in scan request dropped, the early scan already covered it" << std::endl);
 	}
 
-	// ---- Holding the game's own install ----
-	// The tick calls the install step (service in ESI, no stack args, its result unused) once per frame, outside the drain. While
-	// its next file isn't warm, that call is skipped, so it doesn't open the file cold. The scan state isn't touched: clearing the
-	// installing flag instead would also run the tick's end-of-scan work.
+	// Skip the native install call while waiting for warmth; clearing installing would trigger scan completion.
+	// ABI: service in ESI, no stack arguments, unused result.
 
 	unsigned char holdStockNow = 0;
 
 	extern "C" void __cdecl EnumDecideStockInstall(unsigned char* service) {
-		holdStockNow = (service && !IsNextWarm(service)) ? 1 : 0;
+		holdStockNow = 0;
+		if (!enumerationHooksReady.load(std::memory_order_acquire))
+			return;
+		// Charge the stock prepared install to the same frame budget as drained installs.
+		const bool queueHasPackage = service && service[off_installing] && QueueLength(service);
+		const bool drainOwnsInstalls = maxPerTick && queueHasPackage
+			&& (EnumerationPreparation::IsInstalled() || (rescanSkip && lastSnapshotComplete));
+		const bool waitingForWarmFile = service && !IsNextWarm(service);
+		holdStockNow = drainOwnsInstalls || waitingForWarmFile ? 1 : 0;
 		if (holdStockNow) {
 			++stockHolds;
 			++window.stockHolds;
@@ -1952,12 +2383,11 @@ namespace {
 		}
 	}
 
-	// ---- The hook ----
 
-	// The install the game's own install step does inside the original tick. Remembered the same way as drained ones.
-	// Not gated on `draining`: the tick runs the install step before it handles a request, so the first install of a scan happens
-	// on the tick after the queue fills, before the drain has seen the scan start.
+	// Track stock installs before draining begins; the tick can install before handling a scan request.
 	void RecordStockInstall(const std::string& line) {
+		if (rescanSkip)
+			NoteInstalledPath(line, lastInstallRegistered);
 		if (lastInstallRegistered && rescanSkip)
 			currentSnapshot.push_back(line);
 	}
@@ -1965,10 +2395,12 @@ namespace {
 	std::string PeekStockInstall(unsigned char* service) {
 		lastInstallRegistered = false;
 		inInstallRegister = 0;
-		if (!rescanSkip || !service[off_installing] || QueueLength(service) == 0)
+		if ((EnumerationPreparation::IsInstalled() && maxPerTick)
+			|| (rescanSkip && lastSnapshotComplete && stockInstallHooked && maxPerTick)
+			|| !rescanSkip || !service[off_installing] || QueueLength(service) == 0)
 			return {};
 		std::string line = SnapshotLine(NextQueuedPath(service));
-		// Already known: remember it now, the game's reinstall is refused as a duplicate and won't register.
+		// Remember known entries even when native registration rejects them as duplicates.
 		if (IsKnown(line)) {
 			currentSnapshot.push_back(std::move(line));
 			return {};
@@ -1982,6 +2414,18 @@ namespace {
 		RaiseDeferredRequest(service);
 		DeferRequestDuringScan(service);
 		DropSignInRequest(service);
+	}
+
+	// Fires the armed song-list refresh from the game thread once no package load is in flight.
+	void FireSongListRefresh(const unsigned char* service) {
+		if (!EnumerationWatchPolicy::ShouldRequestRefresh(songListRefreshArmed, draining, WaitingLoads(), IsLoadSlotBusy(service)))
+			return;
+		songListRefreshArmed = false;
+		const bool clearFailed = clearFailedKeysArmed;
+		clearFailedKeysArmed = false;
+		LOG_INFO("(ENUMERATION) Song-list refresh requested after package loads finished"
+			<< (clearFailed ? " (returned package, failed keys cleared)" : "") << std::endl);
+		EnumerationMod::RequestSongListRefresh(clearFailed);
 	}
 
 	void AfterDrain() {
@@ -2000,6 +2444,29 @@ namespace {
 	}
 
 	void __fastcall Hook_DlcServiceTick(void* self, void* edx) {
+		if (!enumerationHooksReady.load(std::memory_order_acquire)) {
+			originalTick(self, edx);
+			return;
+		}
+		static bool menuStampLogged = false;
+		if (!menuStampLogged && mainMenuReady.load(std::memory_order_acquire)) {
+			menuStampLogged = true;
+			menuReadySeconds.store(ProcessSeconds(), std::memory_order_release);
+			if (!draining) {
+				AssetLoadDrain::SetActive(false);
+				LazyVfs::DisableExistsCache();
+			}
+			LOG_INFO("(BOOT) summary: main menu ready " << menuReadySeconds.load()
+				<< " s after launch; source=first DLC tick after transition completion" << std::endl);
+			LOG_INFO("(BOOT DRAIN) scan=" << scanCount << " clock=process_seconds menuReady="
+				<< menuReadySeconds.load() << " menuSeen=" << mainMenuSeenSeconds.load(std::memory_order_acquire)
+				<< " scanActive=" << draining
+				<< " assetStepsAtMenuReady=" << AssetLoadDrain::ExtraSteps() << std::endl);
+			// Transition completion catches title readiness even if menu polls miss it.
+			GameState::UnlockRealMenu();
+			// Stop cached folder answers here so later DLC additions are visible.
+			LazyVfs::Report("main menu ready");
+		}
 		auto* service = static_cast<unsigned char*>(self);
 		if (!service) {
 			originalTick(self, edx);
@@ -2007,6 +2474,16 @@ namespace {
 		}
 
 		BeforeOriginalTick(service);
+		if (!draining && scanCount == 0) {
+			bootPriorityGate.OnPreScanTick(service[off_request] != 0 || service[off_installing] != 0);
+			PublishBootPriorityPending();
+		}
+		frameStartTicks = Now();
+		// Subtract drain time from the prior frame before calculating headroom.
+		if (previousFrameTicks)
+			frameWithoutEnumerationMs = (std::max)(0.0,
+				(frameStartTicks - previousFrameTicks) / ticksPerMs - previousEnumerationMs);
+		previousFrameTicks = frameStartTicks;
 		const std::string stockLine = PeekStockInstall(service);
 		const long long tickStart = Now();
 		originalTick(self, edx);
@@ -2021,7 +2498,13 @@ namespace {
 
 		if (!TryDrain(service))
 			DrainFailed();
+		if (!draining && scanCount == 0) {
+			bootPriorityGate.OnPreScanTick(service[off_request] != 0 || service[off_installing] != 0);
+			PublishBootPriorityPending();
+		}
 		AfterDrain();
+		FireSongListRefresh(service);
+		previousEnumerationMs = MsSince(frameStartTicks);
 	}
 
 	bool ResolveAddresses() {
@@ -2038,9 +2521,15 @@ namespace {
 		shaderScanFunc = Offsets::func_packageShaderScan;
 		bannerCallSite = Offsets::ptr_dlcBannerCall;
 		bannerFunc = Offsets::func_showBanner;
-		stringDestroyFunc = Offsets::func_engineStringDestroy;
+		stringDestroyFunc = Offsets::enumBannerStringDestroy;
+		if (GameVersion::IsLearnAndPlay()
+			&& (stringDestroyFunc != LnpSites::At(LnpSites::kEngineStringDestroy)
+				|| !LnpSites::Matches(LnpSites::kEngineStringDestroy))) {
+			stringDestroyFunc = 0;
+			LOG_WARNING("(ENUMERATION) Learn & Play string destructor bytes did not match; banner stays native" << std::endl);
+		}
 		return tickSlot && tickFunc && loadTickFunc && installNextFunc && removeLastFunc && packagesPtr && waitingPtr
-			&& registerCallSite && registerFunc && shaderScanCallSite && shaderScanFunc && bannerCallSite && bannerFunc && stringDestroyFunc;
+			&& registerCallSite && registerFunc && shaderScanCallSite && shaderScanFunc && bannerCallSite && bannerFunc;
 	}
 
 	uintptr_t ReadSlot() {
@@ -2049,33 +2538,31 @@ namespace {
 		return *reinterpret_cast<const uintptr_t*>(tickSlot);
 	}
 
-	// Hidden tuning, from RSMods.ini [Fast Enumeration] (not in the GUI). Out-of-range values are clamped.
-	unsigned int SettingInRange(const char* name, int low, int high) {
-		return static_cast<unsigned int>((std::clamp)(Settings::GetModSetting(name), low, high));
-	}
-
 	void ReadTuning() {
-		namespace Setting = Settings::Setting;
-		maxPerTick = SettingInRange(Setting::FastEnumerationInstallsPerTick, 0, 256);
-		maxLoadsPerTick = SettingInRange(Setting::FastEnumerationLoadsPerTick, 0, 256);
-		budgetMs = SettingInRange(Setting::FastEnumerationBudgetMs, 1, 100);
-		menuBudgetMs = SettingInRange(Setting::FastEnumerationMenuBudgetMs, 1, 100);
-		bootMaxPerTick = SettingInRange(Setting::FastEnumerationBootInstallsPerTick, 0, 256);
-		bootBudgetMs = SettingInRange(Setting::FastEnumerationBootBudgetMs, 1, 100);
-		rescanSkip = Settings::IsOn(Setting::FastEnumerationSkipUnchanged);
-		skipShaderScan = Settings::IsOn(Setting::FastEnumerationSkipShaderScan);
-		requestEarly = Settings::IsOn(Setting::FastEnumerationEarlyScan);
-		earlyMaxPackages = SettingInRange(Setting::FastEnumerationEarlyScanMax, 0, 1000000);
-		prefetchKb = SettingInRange(Setting::FastEnumerationPrefetchKB, 0, 4096);
-		prefetchForced = !Settings::IsOn(Setting::FastEnumerationPrefetchHddOnly);
-		bootWarmup = Settings::IsOn(Setting::FastEnumerationBootWarmup);
-		crtStreamLimit = static_cast<int>(SettingInRange(Setting::FastEnumerationStreamLimit, 512, crtStreamLimitMax));
-		openFileCeiling = SettingInRange(Setting::FastEnumerationFileCeiling, 64, crtStreamLimit - 64);
+		maxPerTick = 16;
+		maxLoadsPerTick = 32;
+		targetFps = 60;
+		budgetMs = 2;
+		menuBudgetMs = 2;
+		bootMaxPerTick = 32;
+		bootBudgetMs = 30;
+		rescanSkip = true;
+		skipShaderScan = true;
+		// Sign-in scans must not block the title screen.
+		requestEarly = false;
+		earlyMaxPackages = 1500;
+		prefetchKb = 128;
+		prefetchForced = true;
+		bootWarmup = true;
+		crtStreamLimit = crtStreamLimitMax;
+		openFileCeiling = 1792;
 	}
 }
 
 void EnumerationDrain::Install() {
-	if (installed)
+	if (!UltrafastLoad::Enabled())
+		return;
+	if (installed.load(std::memory_order_acquire))
 		return;
 
 	if (!ResolveAddresses()) {
@@ -2085,14 +2572,37 @@ void EnumerationDrain::Install() {
 
 	ReadTuning();
 
+	// A menu name alone does not confirm readiness; failures retain the native budget.
+	const unsigned char readyBytes[] = { 0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xC0 };
+	const uintptr_t ready = Offsets::enumMenuReady;
+	if (!ready || !MemUtil::MatchesBytes(ready, readyBytes) || ReadSlot() != tickFunc) {
+		LOG_WARNING("(ENUMERATION) Menu-ready/tick bytes mismatch; no enumeration patches applied" << std::endl);
+		return;
+	}
+	{
+		LOG_INFO("(ENUMERATION) Menu-ready original: 55 8b ec 83 e4 c0" << std::endl);
+		const auto result = MemUtil::InstallHook(ready, &MenuReadyHook, sizeof(readyBytes), menuReadyBody);
+		switch (result) {
+		case MemUtil::PatchResult::Installed:
+			LOG_INFO("(ENUMERATION) Menu-ready hook installed" << std::endl);
+			break;
+		case MemUtil::PatchResult::Original:
+			LOG_WARNING("(ENUMERATION) Menu-ready hook not installed; original bytes confirmed" << std::endl);
+			return;
+		case MemUtil::PatchResult::RollbackIncomplete:
+			LOG_ERROR("(ENUMERATION) Menu-ready hook outcome is indeterminate; trampoline retained" << std::endl);
+			return;
+		}
+	}
+
 	LARGE_INTEGER frequency{};
 	QueryPerformanceFrequency(&frequency);
 	ticksPerMs = frequency.QuadPart / 1000.0;
-	// Anchors for the TSC rate, measured at the first scan start (CalibrateCycles), for the game thread's CPU time per install.
+	// Calibrate TSC rate at scan start to convert thread cycles into CPU time.
 	calibrationQpc = Now();
 	calibrationTsc = __rdtsc();
 
-	// Without the higher stream cap, any pace above one install per frame loses packages.
+	// Raise the stream cap before batching installs to prevent dropped packages.
 	if (!RaiseCrtStreamLimit())
 		maxPerTick = 0;
 	if (ResolveIoinfo())
@@ -2106,36 +2616,49 @@ void EnumerationDrain::Install() {
 		return;
 	}
 
-	// The register scope hook comes first: the shader scan skip and the rescan snapshot both depend on it.
+	// Install registration scope first; shader skipping and rescan snapshots depend on it.
 	registerHooked = RedirectCall(registerCallSite, registerFunc, &RegisterEnterThunk, registerOriginalRel, "Package install register");
 	if (!registerHooked) {
 		skipShaderScan = false;
 		rescanSkip = false;
 	}
 
+	if (skipShaderScan)
+		shaderScanHooked = RedirectCall(shaderScanCallSite, shaderScanFunc, &ShaderScanThunk, shaderScanOriginalRel, "Shader cache scan");
+	// Banner suppression requires the engine destructor for its string argument.
+	if (stringDestroyFunc)
+		bannerHooked = RedirectCall(bannerCallSite, bannerFunc, &BannerThunk, bannerOriginalRel, "Enumeration banner");
+	else if (!GameVersion::IsLearnAndPlay())
+		LOG_INFO("(ENUMERATION) Native enumeration banner kept: its string destructor is unmapped on this game version" << std::endl);
+	// Tick call order: load step, then install step with the service in ESI.
+	stockInstallHooked = RedirectCall(tickFunc + stockInstallCallOffset, installNextFunc, &StockInstallThunk, stockInstallOriginalRel, "Tick install step");
+	if (stockInstallHooked && registerHooked && maxPerTick)
+		EnumerationPreparation::Install();
+	existsHooked = HookExistsCheck();
+	if (!StartBootWarmup())
+		return;
+
 	originalTick = reinterpret_cast<TickFn>(current);
+	enumerationHooksReady.store(true, std::memory_order_release);
 	const uintptr_t hook = reinterpret_cast<uintptr_t>(&Hook_DlcServiceTick);
 	if (!MemUtil::PatchAdr(reinterpret_cast<LPVOID>(tickSlot), &hook, sizeof(hook))) {
+		enumerationHooksReady.store(false, std::memory_order_release);
 		LOG_ERROR("(ENUMERATION) Fast enumeration not installed: couldn't write the tick slot" << std::endl);
 		return;
 	}
-	installed = true;
-
-	if (skipShaderScan)
-		shaderScanHooked = RedirectCall(shaderScanCallSite, shaderScanFunc, &ShaderScanThunk, shaderScanOriginalRel, "Shader cache scan");
-	bannerHooked = RedirectCall(bannerCallSite, bannerFunc, &BannerThunk, bannerOriginalRel, "Enumeration banner");
-	// The install step is the tick's second call: mov esi, ecx; call <load step>; call <install step>.
-	stockInstallHooked = RedirectCall(tickFunc + stockInstallCallOffset, installNextFunc, &StockInstallThunk, stockInstallOriginalRel, "Tick install step");
-	existsHooked = HookExistsCheck();
-	StartBootWarmup();
+	installed.store(true, std::memory_order_release);
 
 	LOG_INFO("(ENUMERATION) Fast enumeration installed: extra installs/tick=" << maxPerTick << ", budget=" << budgetMs << " ms (" << menuBudgetMs
-		<< " ms in menus), shader scan skip " << (shaderScanHooked ? "on" : "off") << ", rescan skip " << (rescanSkip ? "on" : "off")
+		<< " ms in menus), target=" << targetFps << " fps, shader scan skip " << (shaderScanHooked ? "on" : "off") << ", rescan skip " << (rescanSkip ? "on" : "off")
 		<< ", prefetch " << prefetchKb << " KB" << (requestEarly ? ", early scan on" : "") << std::endl);
 }
 
 bool EnumerationDrain::IsInstalled() {
-	return installed;
+	return installed.load(std::memory_order_acquire);
+}
+
+bool EnumerationDrain::IsBootNonSongInstallPending() {
+	return installed.load(std::memory_order_acquire) && bootPriorityPending.load(std::memory_order_acquire);
 }
 
 EnumerationDrain::Progress EnumerationDrain::GetProgress() {
@@ -2167,8 +2690,20 @@ void EnumerationDrain::NoteManualRequest() {
 }
 
 void EnumerationDrain::NoteMenu(const std::string& menu) {
-	if (menu == "MainMenu" && !mainMenuSeen.exchange(true, std::memory_order_relaxed))
-		LOG_INFO("(ENUMERATION) Main menu reached, scan budget is now " << menuBudgetMs << " ms per frame" << std::endl);
+	if (menu == "MainMenu") {
+		UplayLoginMod::NoteMainMenu();
+		if (!mainMenuSeen.load(std::memory_order_acquire)) {
+			mainMenuSeenSeconds.store(ProcessSeconds(), std::memory_order_release);
+			mainMenuSeen.store(true, std::memory_order_release);
+#ifdef _DEBUG
+			if (IsInstalled())
+				LOG_DEBUG("(ASSET LOADS) MainMenu: keep batching through transition and scan completion" << std::endl);
+#endif
+			LazyVfs::Report("main menu ready");
+		}
+	}
 	onSignInScreen.store(menu == "pre_enter_prompt" || menu == "TitleScreen" || menu == "SelectionListDialog" ||
-		menu == "ProfileSelect" || menu == "SimpleDialog" || menu == "UplayLoginDialog", std::memory_order_relaxed);
+		menu == "ProfileSelect" || menu == "SimpleDialog" || menu == "UplayLoginDialog", std::memory_order_release);
 }
+
+double EnumerationDrain::MainMenuReadySeconds() { return menuReadySeconds.load(std::memory_order_acquire); }

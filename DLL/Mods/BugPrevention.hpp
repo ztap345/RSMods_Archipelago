@@ -1,7 +1,9 @@
 #pragma once
 
 namespace BugPrevention {
-	void PreventOculusCrash();
+	void SkipDlcStorePrefetch();
+	void DeferDlcOwnershipQueries();
+	void PreventToneBankRace();
 	void PreventStuckTone();
 	void PreventPnPCrash();
 	void AllowComplexPasswords();
@@ -9,8 +11,12 @@ namespace BugPrevention {
 	void PreventAdvancedDisplayCrash();
 	void PreventPortAudioInDeviceCrash();
 	void PreventExtraAudioDevicesCrash();
+	void HideAudioExclusivityWarnings();
 	void PreventControllerAxisOverflow();
 	void PreventInvalidInputTreeRootCrash();
+	void FixIndexKeyTableOverflow();
+	void FixLyricsGlyphCountOverflow();
+	void FixPhraseDifficultyCacheOverflow();
 	void FixCalibrationSampleCount();
 	void FixModifyingFunctions();
 }

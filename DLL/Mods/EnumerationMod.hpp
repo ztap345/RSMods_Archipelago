@@ -5,7 +5,9 @@
 #include <condition_variable>
 #include <mutex>
 #include <stop_token>
+#include <string>
 #include <thread>
+#include <vector>
 
 #include "Enumeration.hpp"
 #include "../Framework/Framework.hpp"
@@ -18,6 +20,11 @@ public:
 	void OnSettingsChanged(Framework::ModContext& c) override;
 	void OnTick(Framework::ModContext& c) override;
 	void OnShutdown(Framework::ModContext& c) override;
+
+	Framework::SettingDefs Settings() const override;
+	// clearFailedKeys also forgets the songs the open list dropped after a failed manifest load.
+	static void RequestSongListRefresh(bool clearFailedKeys = false);
+	static void RequestFollowUpScan(std::vector<std::string> paths);
 
 private:
 	void UpdateSettings(const Framework::ModContext& c);

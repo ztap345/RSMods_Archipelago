@@ -1,26 +1,40 @@
 #include "ModRegistry.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
 #include <deque>
 #include <exception>
 #include <iomanip>
+#include <iterator>
+#include <mutex>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include "../Log.hpp"
+#include "AudioInput.hpp"
 #include "ConflictResolver.hpp"
+#include "HookWatchdog.hpp"
+#include "HudRegistry.hpp"
+#include "MenuRegistry.hpp"
 #include "MainThreadInbox.hpp"
 #include "ModContext.hpp"
 #include "ResourceLedger.hpp"
+#include "SettingsSchema.hpp"
+#include "StallMonitor.hpp"
 
 namespace Framework {
 	PendingRegistration* g_modPendingHead = nullptr;
 
 	// Registered initializes into Inactive; resolution moves Inactive <-> Active. A mod leaving
-	// Active reverts synchronously (there are no in-flight callbacks to wait for). Faulted is terminal.
+	// Active reverts synchronously on MainThread without waiting for the render thread, which may still be
+	// in a draw or frame callback of the mod; so anything those callbacks touch (textures) is freed through
+	// the deferred render-thread release, never here. Faulted is terminal.
 	// The complete lifecycle contract and transition diagram live in README.md.
 	enum class ModState {
 		Registered,
@@ -38,6 +52,10 @@ namespace Framework {
 	// Stable identity token for the registry's ledger slot. Pointer used as owner key.
 	static const char registryOwner = 0;
 
+	// Generous: no honest per-tick hook nears 50ms, so a warning means real trouble.
+	static constexpr auto kHookBudget = std::chrono::milliseconds(50);
+	static constexpr auto kHookWarnCooldown = std::chrono::seconds(5);
+
 	namespace {
 		ModState TeardownTargetState(DeactivationReason reason) {
 			return reason == DeactivationReason::Faulted ? ModState::Faulted : ModState::Inactive;
@@ -51,6 +69,18 @@ namespace Framework {
 			}
 
 			return " deactivated";
+		}
+
+		// Inactive collapses two cases: requested-but-not-Active means it lost a conflict (Suppressed).
+		ModStatusKind StatusKindFor(ModState state, bool requested) {
+			switch (state) {
+			case ModState::Faulted:    return ModStatusKind::Faulted;
+			case ModState::Active:     return ModStatusKind::Active;
+			case ModState::Registered: return ModStatusKind::Registered;
+			case ModState::Inactive:   return requested ? ModStatusKind::Suppressed : ModStatusKind::Disabled;
+			}
+
+			return ModStatusKind::Registered;
 		}
 	}
 
@@ -69,9 +99,13 @@ namespace Framework {
 
 		bool Invoke(Record& record, Hook hook, const char* where) {
 			ctx.currentMod = record.mod.get();
+			const StallMonitor::Scope stall(Stalls(), record.mod->Id(), where);
 
+			const auto start = std::chrono::steady_clock::now();
 			try {
 				(record.mod.get()->*hook)(ctx);
+				const auto end = std::chrono::steady_clock::now();
+				WatchDuration(record.mod.get(), record.mod->Id(), where, start, end);
 				return true;
 			}
 			catch (const std::exception& ex) {
@@ -84,43 +118,80 @@ namespace Framework {
 			return false;
 		}
 
-		bool IsRequestedSafe(Record& record) {
+		// The over-budget/cooldown decision lives in the pure watchdog; this only logs the result.
+		void WatchDuration(const IMod* mod, std::string_view id, const char* where,
+			std::chrono::steady_clock::time_point start, std::chrono::steady_clock::time_point end) {
+			const auto breach = watchdog.Observe(mod, where, end - start, end);
+			if (!breach) return;
+
+			LOG_WARNING("[Framework] " << id << "::" << where << " took " << breach->elapsedMs
+				<< " ms on MainThread (budget " << breach->budgetMs
+				<< " ms); hooks must not block - keybind dispatch and every other mod's tick stall while it runs" << std::endl);
+
+			if (breach->suppressed > 0) {
+				LOG_WARNING("[Framework]   (" << breach->suppressed << " more slow runs of " << id << "::" << where
+					<< " were suppressed since the last warning)" << std::endl);
+			}
+		}
+
+		// nullopt when IsEnabled threw: the caller faults the mod like any other hook.
+		std::optional<bool> IsRequestedSafe(Record& record) {
 			ctx.currentMod = record.mod.get();
 
 			try {
 				return record.mod->IsEnabled(ctx);
 			}
-			catch (...) {
-				LOG_ERROR("[Framework] " << record.mod->Id() << "::IsEnabled threw; treating as disabled" << std::endl);
-				return false;
+			catch (const std::exception& ex) {
+				LOG_ERROR("[Framework] " << record.mod->Id() << "::IsEnabled threw: " << ex.what() << std::endl);
 			}
+			catch (...) {
+				LOG_ERROR("[Framework] " << record.mod->Id() << "::IsEnabled threw unknown exception" << std::endl);
+			}
+
+			return std::nullopt;
 		}
 
 		void Fault(Record& record, const char* reason) {
 			LOG_ERROR("[Framework] " << record.mod->Id() << " faulted (" << reason << "); it will no longer run" << std::endl);
 
 			record.state = ModState::Faulted;
-			Commands().RemoveMod(record.mod.get());
+			Unregister(record.mod.get());
+		}
+
+		// Drops what a mod registered at runtime. Its settings schema stays until Shutdown: Settings
+		// reloads read every key from the schema, so a faulted mod's keys would otherwise vanish.
+		void Unregister(const IMod* mod) {
+			Commands().RemoveMod(mod);
+			Hud().RemoveMod(mod);
+			Menus().RemoveMod(mod);
+			Draw().RemoveMod(mod);
+			AudioInput().RemoveMod(mod);
+			watchdog.Forget(mod);
 		}
 
 		// Best-effort revert of live game state before a mod leaves Active.
-		void Revert(Record& record) {
+		bool Revert(Record& record) {
 			if (record.inSong) {
 				Invoke(record, &IMod::OnSongExit, "OnSongExit");
 				record.inSong = false;
 			}
 
-			Invoke(record, &IMod::OnDisabled, "OnDisabled");
+			return Invoke(record, &IMod::OnDisabled, "OnDisabled");
 		}
 
-		// Leaves Active: revert live game state immediately (there are no render callbacks to wait
-		// for), then settle into Inactive - or Faulted when the teardown is itself a fault.
+		// Leaves Active: revert live game state immediately (render callbacks aren't waited for; see
+		// ModState), then settle into Inactive - or Faulted when the teardown is itself a fault.
 		void BeginTeardown(Record& record, DeactivationReason reason) {
-			Revert(record);
+			if (!Revert(record))
+				reason = DeactivationReason::Faulted;
+
+			// Unlike command bindings, a HUD element is meaningless once the mod stops ticking,
+			// so drop it on every deactivation. The mod re-publishes on its next active tick.
+			Hud().RemoveMod(record.mod.get());
 
 			const ModState target = TeardownTargetState(reason);
 			if (target == ModState::Faulted) {
-				Commands().RemoveMod(record.mod.get());
+				Unregister(record.mod.get());
 			}
 
 			record.state = target;
@@ -134,19 +205,58 @@ namespace Framework {
 			}
 		}
 
+		// An Inactive mod (initialized, not active) has no live game state to revert, so fault it
+		// straight away; an Active one gets a best-effort revert first.
+		void FaultSettled(Record& record, const char* reason) {
+			if (record.state == ModState::Inactive) {
+				Fault(record, reason);
+			}
+			else {
+				EscalateToFaulted(record);
+			}
+		}
+
 		void HandleCommandFaults() {
 			for (const IMod* mod : Commands().TakeFaultedMods()) {
 				Record* record = FindByMod(mod);
 				if (!record) continue;
 
-				// An Inactive mod (initialized, not active) has no live game state to revert, so
-				// fault it straight away; an Active one gets a best-effort revert first.
-				if (record->state == ModState::Inactive) {
-					Fault(*record, "threw in a command");
+				FaultSettled(*record, "threw in a command");
+			}
+
+			HandleRenderFaults();
+			HandleAudioFaults();
+		}
+
+		// The render thread already stopped calling the mod; fault it here like a command.
+		void HandleRenderFaults() {
+			for (const RenderFault& fault : Draw().TakeFaults()) {
+				LOG_ERROR("[Framework] " << (fault.owner ? fault.owner->Id() : "host") << " " << fault.where
+					<< " threw on the render thread: " << fault.detail << std::endl);
+
+				Record* record = fault.owner ? FindByMod(fault.owner) : nullptr;
+				if (!record) continue;
+
+				if (record->state == ModState::Inactive || record->state == ModState::Active) {
+					FaultSettled(*record, "threw on the render thread");
 				}
 				else {
-					EscalateToFaulted(*record);
+					// Already faulted or shut down (a before-reset callback outlives both): clear the render-side mark,
+					// or a retry would stay off the render thread for good.
+					Draw().RemoveMod(fault.owner);
 				}
+			}
+		}
+
+		// The audio thread already aborted the processor; fault its owner like a render fault.
+		void HandleAudioFaults() {
+			for (const AudioFault& fault : AudioInput().TakeFaults()) {
+				LOG_ERROR("[Framework] " << (fault.owner ? fault.owner->Id() : "host") << " on audio input " << fault.input
+					<< ": " << fault.detail << std::endl);
+
+				Record* record = fault.owner ? FindByMod(fault.owner) : nullptr;
+				if (record && (record->state == ModState::Inactive || record->state == ModState::Active))
+					FaultSettled(*record, "faulted on the audio thread");
 			}
 		}
 
@@ -207,8 +317,8 @@ namespace Framework {
 				record.inSong = true;
 			}
 			else if (!songPhase && record.inSong) {
-				Invoke(record, &IMod::OnSongExit, "OnSongExit");
-				record.inSong = false;
+				record.inSong = false; // First: a throw tears down, and that revert mustn't exit the song again.
+				if (!InvokeActive(record, &IMod::OnSongExit, "OnSongExit")) return;
 			}
 
 			if (!InvokeActive(record, &IMod::OnTick, "OnTick")) return;
@@ -230,10 +340,14 @@ namespace Framework {
 			}
 
 			// Only settled Inactive/Active mods are notified (Registered isn't initialized yet;
-			// Faulted is terminal). A mod suppressed this tick reverts synchronously below.
+			// Faulted is terminal). A mod suppressed this tick reverts synchronously below. A throw faults
+			// like any other hook; an Active mod gets its best-effort revert first.
 			for (auto& record : records) {
-				if (IsResolutionEligible(record.state)) {
-					Invoke(record, &IMod::OnSettingsChanged, "OnSettingsChanged");
+				if (record.state == ModState::Active) {
+					InvokeActive(record, &IMod::OnSettingsChanged, "OnSettingsChanged");
+				}
+				else if (record.state == ModState::Inactive && !Invoke(record, &IMod::OnSettingsChanged, "OnSettingsChanged")) {
+					Fault(record, "threw in OnSettingsChanged");
 				}
 			}
 
@@ -267,8 +381,14 @@ namespace Framework {
 			ActivationMask requestedActive(records.size(), 0);
 
 			for (size_t i = 0; i < records.size(); ++i) {
-				if (IsResolutionEligible(records[i].state)) {
-					requestedActive[i] = IsRequestedSafe(records[i]);
+				if (!IsResolutionEligible(records[i].state)) continue;
+
+				const auto requested = IsRequestedSafe(records[i]);
+				if (requested) {
+					requestedActive[i] = *requested;
+				}
+				else {
+					FaultSettled(records[i], "threw in IsEnabled"); // Out of resolution from here on, as Faulted.
 				}
 			}
 
@@ -303,6 +423,22 @@ namespace Framework {
 			Ledger().Publish(&registryOwner, std::move(winnerResources));
 		}
 
+		// The ledger goes out before OnEnabled runs; a winner that faulted since holds nothing, so drop its
+		// claim now rather than leave CC effects blocked on it until the next tick.
+		void DropFaultedWinners(const ActivationMask& selectedActive) {
+			ActivationMask stillActive = selectedActive;
+			bool changed = false;
+
+			for (size_t i = 0; i < records.size(); ++i) {
+				if (stillActive[i] && records[i].state != ModState::Active) {
+					stillActive[i] = 0;
+					changed = true;
+				}
+			}
+
+			if (changed) PublishSelectedResources(stillActive);
+		}
+
 		// Tear down every Active mod the resolver did not select. Reverts run synchronously, so a
 		// suppressed mod releases its exclusive resources before any replacement is activated.
 		void BeginOutgoingTeardowns(const ActivationMask& requestedActive, const ActivationMask& selectedActive) {
@@ -329,10 +465,87 @@ namespace Framework {
 			}
 		}
 
+		void PublishMenuAvailability() {
+			std::unordered_map<const IMod*, Availability> avail;
+			avail.reserve(records.size());
+			for (const auto& record : records) {
+				if (record.state == ModState::Active) {
+					avail.emplace(record.mod.get(), Availability::Active);
+				}
+				else if (record.state == ModState::Inactive) {
+					avail.emplace(record.mod.get(), Availability::Initialized);
+				}
+			}
+			Menus().PublishAvailability(std::move(avail));
+		}
+
+		void PublishDrawActive() {
+			const auto isActive = [this](const IMod* mod) {
+				return IsOwnerAvailable(mod, Availability::Active);
+			};
+			Draw().RebuildActive(isActive);
+			AudioInput().PublishActive(isActive);
+		}
+
+		// Without requestedActive (i.e. outside a resolved Tick) every Inactive mod reads Disabled,
+		// corrected on the first tick.
+		void PublishStatus(const ActivationMask* requestedActive) {
+			std::vector<ModStatus> snapshot;
+			snapshot.reserve(records.size());
+
+			for (size_t i = 0; i < records.size(); ++i) {
+				const bool requested = requestedActive && i < requestedActive->size() && (*requestedActive)[i];
+
+				ModStatus status;
+				status.id = std::string(records[i].mod->Id());
+				status.kind = StatusKindFor(records[i].state, requested);
+				status.inSong = records[i].inSong;
+				status.priority = records[i].mod->Priority();
+				if (i < exclusiveResourcesByMod.size()) {
+					status.claimsExclusive = exclusiveResourcesByMod[i];
+				}
+
+				snapshot.push_back(std::move(status));
+			}
+
+			std::lock_guard<std::mutex> lock(statusMutex);
+			publishedStatus = std::move(snapshot);
+		}
+
+		std::vector<ModStatus> StatusSnapshot() const {
+			std::lock_guard<std::mutex> lock(statusMutex);
+			return publishedStatus;
+		}
+
+		// Reset every Faulted mod to Registered and re-run OnInitialize, mirroring DispatchInitialize.
+		// A mod that faulted in OnEnabled may have left partial game state; retry is best-effort.
+		void RetryFaultedMods() {
+			for (auto& record : records) {
+				if (record.state != ModState::Faulted) continue;
+
+				record.state = ModState::Registered;
+				record.inSong = false;
+
+				if (Invoke(record, &IMod::OnInitialize, "OnInitialize")) {
+					record.state = ModState::Inactive;
+					LOG_INFO("[Framework] " << record.mod->Id() << " retried" << std::endl);
+				}
+				else {
+					Fault(record, "threw in OnInitialize on retry");
+				}
+			}
+		}
+
 		std::vector<Record> records;
+		std::vector<Record> retired; // Shut-down mods, kept alive: a frame already in flight may still call their render callbacks.
 		ModContext ctx;
 		bool resourceIndexDirty = false;
 		std::vector<std::vector<std::string>> exclusiveResourcesByMod;
+		HookWatchdog watchdog{ kHookBudget, kHookWarnCooldown };
+
+		mutable std::mutex statusMutex;   // MainThread writes, render thread reads.
+		std::vector<ModStatus> publishedStatus;
+		std::atomic<bool> retryFaultedRequested{ false };   // Set off-thread, consumed on the next Tick.
 	};
 
 	ModRegistry::ModRegistry() : impl(std::make_unique<Impl>()) {}
@@ -354,6 +567,21 @@ namespace Framework {
 			return;
 		}
 
+		SettingDefs settings;
+		try {
+			settings = mod->Settings();
+		}
+		catch (const std::exception& e) {
+			LOG_ERROR("[Framework] " << id << "::Settings threw: " << e.what() << " - registration rejected" << std::endl);
+			return;
+		}
+
+		std::string duplicateKey;
+		if (!settings.empty() && !SettingsSchema().Register(mod.get(), settings, &duplicateKey)) {
+			LOG_ERROR("[Framework] Duplicate setting key '" << duplicateKey << "' in mod '" << id << "' - registration rejected" << std::endl);
+			return;
+		}
+
 		LOG_INFO("[Framework] Registered mod: " << id << std::endl);
 		impl->records.push_back(Impl::Record{ .mod = std::move(mod) });
 		impl->resourceIndexDirty = true;
@@ -372,6 +600,10 @@ namespace Framework {
 		}
 
 		Commands().RefreshDiagnostics();
+		impl->PublishMenuAvailability();
+		impl->PublishDrawActive();
+		impl->BuildResourceIndexIfNeeded(); // So the pre-first-tick status view lists exclusive claims.
+		impl->PublishStatus(nullptr);
 	}
 
 	void ModRegistry::DispatchCommands(GamePhase phase, bool gameLoaded) {
@@ -390,8 +622,13 @@ namespace Framework {
 		Inbox().PostSettingsUpdate(std::move(apply));
 	}
 
-	void ModRegistry::Tick(GamePhase phase) {
+	bool ModRegistry::Tick(GamePhase phase) {
 		impl->ctx.phase = phase;
+		impl->ctx.fastTickRequested = false; // Reset before the pass; mods re-raise it from their tick hooks.
+
+		if (impl->retryFaultedRequested.exchange(false)) {
+			impl->RetryFaultedMods(); // Recovered mods settle into this pass's resolution below.
+		}
 
 		impl->HandleCommandFaults();
 		impl->DrainSettings();
@@ -407,9 +644,30 @@ namespace Framework {
 		// resource the outgoing mod hasn't released; reverts are synchronous, so one pass suffices.
 		impl->BeginOutgoingTeardowns(requestedActive, selectedActive);
 		impl->ActivateAndTickSelected(selectedActive, phase);
+		impl->DropFaultedWinners(selectedActive);
+		impl->PublishMenuAvailability();
+		impl->PublishDrawActive();
+		impl->PublishStatus(&requestedActive);
+
+		return impl->ctx.fastTickRequested; // Aggregate over the pass: did any mod ask for a tighter interval?
+	}
+
+	bool ModRegistry::IsOwnerAvailable(const IMod* mod, Availability required) const {
+		return impl->IsOwnerAvailable(mod, required);
+	}
+
+	std::vector<ModStatus> ModRegistry::StatusSnapshot() const {
+		return impl->StatusSnapshot();
+	}
+
+	void ModRegistry::RequestRetryFaulted() {
+		impl->retryFaultedRequested.store(true);
 	}
 
 	void ModRegistry::Shutdown() {
+		Draw().RebuildActive([](const IMod*) { return false; });
+		AudioInput().PublishActive([](const IMod*) { return false; });
+
 		for (auto& record : impl->records) {
 			if (record.state == ModState::Registered)
 				continue;
@@ -419,11 +677,15 @@ namespace Framework {
 			}
 
 			impl->Invoke(record, &IMod::OnShutdown, "OnShutdown");
-			Commands().RemoveMod(record.mod.get());
+			impl->Unregister(record.mod.get());
+			SettingsSchema().RemoveMod(record.mod.get());
 		}
 
+		std::ranges::move(impl->records, std::back_inserter(impl->retired));
 		impl->records.clear();
 		Ledger().Release(&registryOwner);
+		Menus().PublishAvailability({});
+		impl->PublishStatus(nullptr);
 	}
 
 	ModRegistry& Registry() {

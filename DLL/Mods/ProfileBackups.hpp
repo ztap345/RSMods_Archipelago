@@ -30,6 +30,9 @@ class ProfileBackupsMod : public Framework::IMod {
 public:
 	MOD_ID(ProfileBackupsMod)
 
+	// Also owns FastProfileLoadAndSave: ProfileSaveStreaming reads it at startup and only runs with backups on.
+	Framework::SettingDefs Settings() const override;
+
 	bool IsEnabled(const Framework::ModContext& c) const override;
 
 	void OnInitialize(Framework::ModContext& c) override;

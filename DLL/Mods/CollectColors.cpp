@@ -1,5 +1,7 @@
-#include "../stdafx.h"
 #include "CollectColors.hpp"
+
+#include <algorithm>
+#include <cmath>
 
 /*
 This is probably pretty janky, but it's based on the research I did below
@@ -198,17 +200,10 @@ RSColor CollectColors::GetNotewayNormalColor(int stringHue, float stringSaturati
 /// </summary>
 /// <param name="stringHue"> - Hue of input color</param>
 /// <param name="colorBlind"> - Should we make a ColorBlind color</param>
-RSColor CollectColors::GetNotewayAccentColor(int stringHue, bool colorBlind) {
-	if (colorBlind) {
-		H = 0;
-		S = 0.0f;
-		L = 1.0f;
-	}
-	else {
-		H = stringHue + 3;
-		S = 0.909f;
-		L = 0.761f;
-	}
+RSColor CollectColors::GetNotewayAccentColor(int stringHue, bool /*colorBlind*/) {
+	H = stringHue + 3;
+	S = 0.909f;
+	L = 0.761f;
 
 	return GetColor();
 }
@@ -363,6 +358,10 @@ void CollectColors::RGB2HSL(float inR, float inG, float inB, int& outH, float& o
 
 	outL = (minVal + maxVal) / 2;
 
+	// A grey has no hue or saturation. Callers read both, so set them rather than leave them as they came in.
+	outH = 0;
+	outS = 0.0f;
+
 	if (maxVal != minVal) {
 		d = maxVal - minVal;
 
@@ -431,7 +430,10 @@ void CollectColors::HSL2RGB(float inH, float inS, float inL, float& outR, float&
 /// Convert HSL to RGB
 /// </summary>
 RSColor CollectColors::GetColor() {
-	HSL2RGB((float)H, S, L, R, G, B);
+	// The colors above shift the hue by a few degrees, so a red (hue 0) string asks for -1 or -4. HSL2RGB has no
+	// case for that and would hand back the last color it made, so wrap it into [0, 360).
+	const int hue = ((H % 360) + 360) % 360;
+	HSL2RGB((float)hue, S, L, R, G, B);
 	return RSColor(R, G, B);
 }
 
@@ -446,12 +448,9 @@ void CollectColors::SetColors(RSColor color) {
 	RGB2HSL(R, G, B, H, S, L);
 }
 
-// Use Exact Colors
-
 namespace {
 	float WrapHue(float hue) {
 		hue = fmodf(hue, 360.0f);
-
 		if (hue < 0.0f)
 			hue += 360.0f;
 
@@ -459,15 +458,26 @@ namespace {
 	}
 
 	float Clamp01(float value) {
-		if (value < 0.0f) return 0.0f;
-		if (value > 1.0f) return 1.0f;
-		return value;
+		return (std::min)((std::max)(value, 0.0f), 1.0f);
+	}
+
+	// One RGB channel of an HSL color, t being the hue shifted for that channel, in turns.
+	float HueChannel(float p, float q, float t) {
+		if (t < 0.0f)
+			t += 1.0f;
+		if (t > 1.0f)
+			t -= 1.0f;
+
+		if (t < 1.0f / 6.0f)
+			return p + (q - p) * 6.0f * t;
+		if (t < 0.5f)
+			return q;
+		if (t < 2.0f / 3.0f)
+			return p + (q - p) * (2.0f / 3.0f - t) * 6.0f;
+		return p;
 	}
 }
 
-/// <summary>
-/// Convert RGB to HSL, keeping the hue as a float.
-/// </summary>
 CollectColors::HSLColor CollectColors::ToHSL(const RSColor& color) {
 	const float maxVal = Max(color.r, color.g, color.b);
 	const float minVal = Min(color.r, color.g, color.b);
@@ -476,12 +486,13 @@ CollectColors::HSLColor CollectColors::ToHSL(const RSColor& color) {
 	HSLColor out;
 	out.l = (maxVal + minVal) / 2.0f;
 
-	if (delta <= 0.0f) // Grey, so there is no hue or saturation.
+	// A grey has no hue or saturation.
+	if (delta <= 0.0f)
 		return out;
 
-	out.s = (out.l <= 0.5f) ? delta / (maxVal + minVal) : delta / (2.0f - maxVal - minVal);
+	out.s = out.l <= 0.5f ? delta / (maxVal + minVal) : delta / (2.0f - maxVal - minVal);
 
-	float hue;
+	float hue = 0.0f;
 	if (color.r == maxVal)
 		hue = (color.g - color.b) / delta;
 	else if (color.g == maxVal)
@@ -493,42 +504,19 @@ CollectColors::HSLColor CollectColors::ToHSL(const RSColor& color) {
 	return out;
 }
 
-/// <summary>
-/// Convert HSL to RGB. Any hue is accepted (it's wrapped), and saturation / lightness are clamped to [0, 1].
-/// </summary>
 RSColor CollectColors::FromHSL(const HSLColor& color) {
 	const float s = Clamp01(color.s);
 	const float l = Clamp01(color.l);
-
 	if (s <= 0.0f)
 		return RSColor(l, l, l);
 
-	const float q = (l < 0.5f) ? l * (1.0f + s) : l + s - l * s;
+	const float q = l < 0.5f ? l * (1.0f + s) : l + s - l * s;
 	const float p = 2.0f * l - q;
 	const float h = WrapHue(color.h) / 360.0f;
 
-	auto channel = [p, q](float t) {
-		if (t < 0.0f) t += 1.0f;
-		if (t > 1.0f) t -= 1.0f;
-
-		if (t < 1.0f / 6.0f) return p + (q - p) * 6.0f * t;
-		if (t < 0.5f) return q;
-		if (t < 2.0f / 3.0f) return p + (q - p) * (2.0f / 3.0f - t) * 6.0f;
-		return p;
-	};
-
-	return RSColor(channel(h + 1.0f / 3.0f), channel(h), channel(h - 1.0f / 3.0f));
+	return RSColor(HueChannel(p, q, h + 1.0f / 3.0f), HueChannel(p, q, h), HueChannel(p, q, h - 1.0f / 3.0f));
 }
 
-/// <summary>
-/// Move a color from one color scheme to another. "anchor" is the color the pixel was made for, "target" is the color we want instead.
-/// The hue moves by the anchor -> target hue difference, the saturation scales by target / anchor, and the lightness is remapped
-/// so the anchor's lightness lands on the target's (black stays black, white stays white).
-/// When target == anchor the pixel comes back unchanged.
-/// </summary>
-/// <param name="pixel"> - Color to move</param>
-/// <param name="anchor"> - The color scheme the pixel belongs to</param>
-/// <param name="target"> - The color scheme we want the pixel to belong to</param>
 RSColor CollectColors::Recolor(const RSColor& pixel, const RSColor& anchor, const RSColor& target) {
 	const HSLColor p = ToHSL(pixel);
 	const HSLColor a = ToHSL(anchor);
@@ -536,19 +524,17 @@ RSColor CollectColors::Recolor(const RSColor& pixel, const RSColor& anchor, cons
 
 	HSLColor out;
 	out.h = p.h + (t.h - a.h);
-	out.s = (a.s > 0.0001f) ? p.s * (t.s / a.s) : t.s;
+	out.s = a.s > 0.0001f ? p.s * (t.s / a.s) : t.s;
 
+	// Darker than the anchor scales towards black, lighter scales towards white.
 	if (p.l <= a.l)
-		out.l = (a.l > 0.0f) ? p.l * (t.l / a.l) : t.l;
+		out.l = a.l > 0.0f ? p.l * (t.l / a.l) : t.l;
 	else
-		out.l = (a.l < 1.0f) ? t.l + (p.l - a.l) * (1.0f - t.l) / (1.0f - a.l) : t.l;
+		out.l = a.l < 1.0f ? t.l + (p.l - a.l) * (1.0f - t.l) / (1.0f - a.l) : t.l;
 
 	return FromHSL(out);
 }
 
-/// <summary>
-/// How different two colors look. Hue only counts as much as both colors are saturated, so greys match on lightness alone.
-/// </summary>
 float CollectColors::ColorDistance(const RSColor& a, const RSColor& b) {
 	const HSLColor x = ToHSL(a);
 	const HSLColor y = ToHSL(b);
@@ -557,17 +543,17 @@ float CollectColors::ColorDistance(const RSColor& a, const RSColor& b) {
 	if (hueDelta > 180.0f)
 		hueDelta = 360.0f - hueDelta;
 
-	return 2.0f * (hueDelta / 180.0f) * (std::min)(x.s, y.s) + fabsf(x.s - y.s) + fabsf(x.l - y.l);
+	// Hue only counts as much as both colors are saturated, so greys match on lightness alone.
+	const float hueTerm = 2.0f * (hueDelta / 180.0f) * (std::min)(x.s, y.s);
+	return hueTerm + fabsf(x.s - y.s) + fabsf(x.l - y.l);
 }
 
-/// <returns>Index of the candidate closest to target. Ties go to "preferred".</returns>
 size_t CollectColors::NearestColor(const RSColor& target, const ColorList& candidates, size_t preferred) {
 	size_t best = preferred;
 	float bestDistance = ColorDistance(target, candidates[preferred]);
 
 	for (size_t idx = 0; idx < candidates.size(); idx++) {
 		const float distance = ColorDistance(target, candidates[idx]);
-
 		if (distance < bestDistance) {
 			best = idx;
 			bestDistance = distance;
@@ -575,4 +561,63 @@ size_t CollectColors::NearestColor(const RSColor& target, const ColorList& candi
 	}
 
 	return best;
+}
+
+namespace {
+	// The same color with no saturation, at least minLightness light.
+	RSColor Grey(const RSColor& color, float minLightness = 0.0f) {
+		CollectColors::HSLColor hsl = CollectColors::ToHSL(color);
+		hsl.s = 0.0f;
+		hsl.l = (std::max)(hsl.l, minLightness);
+		return CollectColors::FromHSL(hsl);
+	}
+}
+
+/// <summary>
+/// Every color the game draws a string with, made from the one color the user picked for it.
+/// </summary>
+/// <param name="stringColor"> - The user's color for the string</param>
+/// <param name="strIdx"> - String# from thickest to thinnest (zero-indexed)</param>
+/// <param name="colorBlind"> - Make the colorblind (Extended Range) set; the keys end in _CB instead of _N</param>
+ColorMap CollectColors::BuildStringColors(const RSColor& stringColor, int strIdx, bool colorBlind) {
+	const std::string ext = colorBlind ? "_CB" : "_N";
+
+	int hue = 0;
+	float sat = 0.0f;
+	float light = 0.0f;
+	RGB2HSL(stringColor.r, stringColor.g, stringColor.b, hue, sat, light);
+
+	ColorMap colors = {
+		{"Ambient" + ext, GetAmbientStringColor(hue, colorBlind)},
+		{"Disabled" + ext, GetDisabledStringColor(hue, sat, light, colorBlind)},
+		{"Enabled" + ext, stringColor},
+		{"Glow" + ext, GetGlowStringColor(hue)},
+		{"PegsTuning" + ext, GetTuningPegColor(hue)},
+		{"PegsReset" + ext, GetPegResetColor()},
+		{"PegsSuccess" + ext, GetPegSuccessColor(colorBlind)},
+		{"PegsInTune" + ext, GetPegInTuneColor(hue, colorBlind)},
+		{"PegsOutTune" + ext, GetPegOutTuneColor()},
+		{"TextIndicator" + ext, GetRegTextIndicatorColor(hue, colorBlind)},
+		{"ForkParticles" + ext, GetRegForkParticlesColor(hue, colorBlind)},
+		{"NotewayNormal" + ext, GetNotewayNormalColor(hue, sat, light, colorBlind)},
+		{"NotewayAccent" + ext, GetNotewayAccentColor(hue, colorBlind)},
+		{"NotewayPreview" + ext, GetNotewayPreviewColor(hue, colorBlind)},
+		{"GC_Main" + ext, GetGuitarcadeMainColor(hue, strIdx, colorBlind)},
+		{"GC_Add" + ext, GetGuitarcadeAdditiveColor(hue, strIdx, colorBlind)},
+		{"GC_UI" + ext, GetGuitarcadeUIColor(hue, strIdx, colorBlind)}
+	};
+
+	// White, grey and black have no hue, and the colors above are all made from one. Keep them grey instead of
+	// tinting them red (hue 0). The highlight is at least as light as the string itself, so it still stands out.
+	if (sat <= 0.0f) {
+		const std::string fixedColors[] = { "Enabled", "PegsReset", "PegsSuccess", "PegsOutTune" };
+		for (auto& [key, color] : colors) {
+			const bool fixed = std::any_of(std::begin(fixedColors), std::end(fixedColors),
+				[&](const std::string& name) { return key == name + ext; });
+			if (!fixed)
+				color = Grey(color, key == "Glow" + ext ? light : 0.0f);
+		}
+	}
+
+	return colors;
 }

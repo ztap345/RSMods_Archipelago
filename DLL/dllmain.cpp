@@ -1,9 +1,22 @@
 #include "stdafx.h"
 #include "Proxy.hpp"
+#include "DirectInputCapture.hpp"
+#include "DirectInputComposite.hpp"
 #include "ModManager.hpp"
+#include "SettingsMenu.hpp"
 #include "Framework/Framework.hpp"
-#include "Mods/Midi.hpp"
-#include "D3DOverlay.hpp"
+#include "Mods/TwitchMod.hpp"
+#include "Mods/LazyVfs.hpp"
+#include "Mods/UltrafastLoadMod.hpp"
+#include "Mods/DxvkFrameBudget.hpp"
+#include "Mods/BootLoft.hpp"
+#include "Mods/TitleFade.hpp"
+#include "Mods/UplayLoginMod.hpp"
+#include "Mods/ProfileAutoLoadMod.hpp"
+#include "Mods/BootIntro.hpp"
+#include "Mods/MissingFileLog.hpp"
+#include "Mods/NativeBegin.hpp"
+#include "Mods/CalibrationMod.hpp"
 #include "Version.h"
 #include "GitVersion.h"
 #include "FrameProfiler.hpp"
@@ -26,59 +39,27 @@ bool wwiseLogging = false;
 #define _RSMODS_VERSION "RSMODS Version: " RSMODS_BUILD_VERSION_STRING ". DEBUG: " << std::boolalpha << debug << ". Wwise Logs: " << std::boolalpha << wwiseLogging << "."
 #endif
 
-/// <summary>
-/// Send Midi Data Async. Only really used in debug builds to test MIDI commands.
-/// Secondary purpose of remaking D3D textures every 32 ticks (~ 1 second).
-/// </summary>
-/// <returns>NULL. Loops while game is open.</returns>
-unsigned WINAPI MidiThread() {
-	// Initial some values.
-	int currentCount = 0;
+// Mods get this long to finish OnShutdown, e.g. a recorder finalising its file, before the game's close goes on.
+constexpr DWORD kModShutdownWaitMs = 10000;
 
-	while (!GameState::GameClosing) {
-		// If this is the 32nd loop, remake the D3D textures.
-		// This allows us to have real-time updates to textures.
-		if (currentCount == 31) {
-			currentCount = 0;
-			D3DHooks::RecreateTextureTimer = true;
-		}
+// Set while MainThread runs its loop, so a close outside it isn't held for nothing.
+static std::atomic_bool g_modsRunning = false;
 
-		// If we have sent a Midi PC/CC value to this thread, send the Midi value.
-		if (Midi::sendPC)
-			Midi::SendProgramChange(Midi::AsMidiByte(Midi::dataToSendPC));
-
-		if (Midi::sendCC)
-			Midi::SendControlChange(Midi::AsMidiByte(Midi::dataToSendCC));
-
-		Sleep(Midi::sleepFor);
-		currentCount++;
-	}
-
-	return 0;
+// Signalled once Registry().Shutdown() has returned.
+static HANDLE ModsShutDownEvent() {
+	static const HANDLE event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+	return event;
 }
 
-unsigned WINAPI RiffRepeaterThread() {
-	// Wait for the game to enter the main menu before attempting to read the current song info, in order to prevent crashes
-	while (!GameState::GameLoaded)
-		Sleep(5000);
+// The game exits soon after its window closes, which ends MainThread wherever it is. Holding the close until the
+// mods have shut down lets each one finish OnShutdown; a hung mod holds it for at most the limit.
+static void WaitForModShutdown() {
+	const HANDLE done = ModsShutDownEvent();
+	if (!g_modsRunning || !done)
+		return;
 
-	std::string previousSongKey = "";
-
-	// We can only user Riff Repeater while the game is open, so verify it's open. Runs every 100 ms.
-	while (!GameState::GameClosing) {
-		Sleep(100);
-
-		const auto songKey = GameState::GetSongKey();
-		if (songKey != previousSongKey) {
-			previousSongKey = songKey;
-
-			RiffRepeater::HandleSongChange(previousSongKey);
-		}
-
-		RiffRepeater::SaveSpeedToFileOnChange();
-	}
-
-	return 0;
+	if (WaitForSingleObject(done, kModShutdownWaitMs) == WAIT_TIMEOUT)
+		LOG_WARNING("[Framework] Mods were still shutting down after " << kModShutdownWaitMs / 1000 << " s; the game closes anyway" << std::endl);
 }
 
 const bool ensureForcedTopMode = false;
@@ -92,10 +73,81 @@ const bool ensureForcedTopMode = false;
 /// <param name="lParam"> - Data Sent</param>
 /// <returns>Verification that message was sent.</returns>
 LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM keyPressed, LPARAM lParam) {
-	if (Menu::menuEnabled && ImGui_ImplWin32_WndProcHandler(hWnd, msg, keyPressed, lParam))
+	const bool menuEnabled = Menu::menuEnabled;
+	const bool instrumentInput = Menu::ImGuiInit && CalibrationMod::InstrumentPanelWantsInput();
+	if (instrumentInput)
+		Framework::Input().SetMouseCaptured(true);
+	const bool wantTextInput = Menu::ImGuiInit && ImGui::GetIO().WantTextInput;
+	const bool calibrationVisible = CalibrationMod::OverlayVisible()
+		|| CalibrationMod::InstrumentPanelVisible();
+	if (menuEnabled && ImGui_ImplWin32_WndProcHandler(hWnd, msg, keyPressed, lParam))
 		return true;
 
-	if (Settings::IsOn(Setting::PreventMidSongPause) && D3DHooks::cachedIsInSong) {
+	if (!menuEnabled) {
+		bool sendToImGui = false;
+		switch (msg) {
+			case WM_CHAR:
+			case WM_KEYDOWN:
+			case WM_SYSKEYDOWN:
+				sendToImGui = wantTextInput;
+				break;
+			case WM_MOUSEMOVE:
+			case WM_MOUSEWHEEL:
+			case WM_MOUSEHWHEEL:
+			case WM_MOUSELEAVE:
+			case WM_LBUTTONDOWN:
+			case WM_LBUTTONDBLCLK:
+			case WM_RBUTTONDOWN:
+			case WM_RBUTTONDBLCLK:
+			case WM_MBUTTONDOWN:
+			case WM_MBUTTONDBLCLK:
+			case WM_XBUTTONDOWN:
+			case WM_XBUTTONDBLCLK:
+				sendToImGui = calibrationVisible;
+				break;
+			case WM_LBUTTONUP:
+			case WM_RBUTTONUP:
+			case WM_MBUTTONUP:
+			case WM_XBUTTONUP:
+			case WM_KEYUP:
+			case WM_SYSKEYUP:
+			case WM_SETFOCUS:
+			case WM_KILLFOCUS:
+				sendToImGui = true;
+				break;
+		}
+		if (sendToImGui && ImGui_ImplWin32_WndProcHandler(hWnd, msg, keyPressed, lParam))
+			return true;
+	}
+
+	// ImGui's handler reads mouse messages but returns 0 for them, so while it wants the mouse the game mustn't get them.
+	if (Framework::Input().IsMouseCaptured() && msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST)
+		return true;
+
+	// Typing into a text field or nudging a slider mustn't also fire mod hotkeys. Not io.WantCaptureKeyboard:
+	// with keyboard nav on it's true whenever the menu has focus, which would eat the key that closes it.
+	if (Menu::ImGuiInit && ((Menu::menuEnabled && ImGui::IsAnyItemActive())
+		|| wantTextInput)) {
+		switch (msg) {
+			case WM_KEYDOWN:
+			case WM_KEYUP:
+			case WM_SYSKEYDOWN:
+			case WM_SYSKEYUP:
+			case WM_CHAR:
+				return true;
+		}
+	}
+
+	// D3D9 minimizes an exclusive fullscreen window and restores the desktop mode when it sees the real
+	// deactivation, so in that mode focus messages pass through unchanged.
+	const bool hideFocusLoss = Settings::IsOn(Setting::PreventMidSongPause) && D3DHooks::cachedIsInSong
+		&& !QualityOfLife::IsExclusiveFullscreen();
+
+	// DXVK leaves the desktop at the game's resolution after minimizing; this restores it.
+	if (msg == WM_ACTIVATEAPP && !hideFocusLoss)
+		return QualityOfLife::ForwardActivateApp(hWnd, keyPressed, lParam);
+
+	if (hideFocusLoss) {
 		switch (msg) {
 			case WM_NCACTIVATE:
 			case WM_ACTIVATEAPP:
@@ -116,20 +168,32 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM keyPressed, LPARAM lParam) {
 			}
 
 			// Prevent a weird bug when trying to play Guitarcade or Score Attack with a key combination.
-			if (keyPressed == SC_MOVE + 0x2 && GameState::Menus::IsInOnlineModes()) {
+			// GameState::currentMenu is MainThread's, so the window thread reads its own copy.
+			if (keyPressed == SC_MOVE + 0x2 && GameState::Menus::IsInOnlineModes(GameState::ReadCurrentMenu())) {
 				return true;
 			}
 
 			break;
 		case WM_KEYUP:
 			Keybindings::HandleKeyUp(keyPressed, lParam);
+			if (menuEnabled && Menu::ImGuiInit && keyPressed != VK_F11)
+				return true;
 			break;
 		case WM_KEYDOWN:
 			Keybindings::HandleKeyDown(keyPressed, lParam);
+			if (menuEnabled && Menu::ImGuiInit)
+				return true;
+			break;
+		case WM_SYSKEYDOWN:
+		case WM_SYSKEYUP:
+		case WM_CHAR:
+			if (menuEnabled && Menu::ImGuiInit)
+				return true;
 			break;
 		case WM_CLOSE:
 			GameState::GameClosing = true;
 			Framework::Inbox().Wake();
+			WaitForModShutdown();
 			break;
 		case WM_COPYDATA:
 			Keybindings::UpdateSettingsOnGUIChange(lParam);
@@ -148,11 +212,9 @@ LRESULT WINAPI WndProc(HWND hWnd, UINT msg, WPARAM keyPressed, LPARAM lParam) {
 }
 
 void UpdateGameWindowStacking() {
-	// Published every frame, not only for PreventMidSongPause: Hook_DIP reads it per draw.
-	const bool actuallyInSong = GameState::IsInSong();
-	D3DHooks::cachedIsInSong.store(actuallyInSong, std::memory_order_relaxed);
-
 	if (Settings::IsOn(Setting::PreventMidSongPause)) {
+		bool actuallyInSong = GameState::IsInSong();
+
 		if (ensureForcedTopMode) {
 			static bool lastState = false;
 			if (actuallyInSong != lastState) {
@@ -163,6 +225,8 @@ void UpdateGameWindowStacking() {
 				lastState = actuallyInSong;
 			}
 		}
+	
+		D3DHooks::cachedIsInSong = actuallyInSong;
 	}
 }
 
@@ -179,38 +243,52 @@ HRESULT APIENTRY D3DHooks::Hook_EndScene(IDirect3DDevice9* pDevice) {
 
 	FrameProfiler::OnFrame();
 
+	// Dispatch profile selection on the game thread.
+	ProfileAutoLoadMod::OnFrame();
+	BootIntro::OnFrame();
+	MissingFileLog::NoteGameThread();
+
 	// Don't draw our overlay onto a lost / not-yet-reset device (e.g. mid Alt+Tab out of exclusive fullscreen).
 	if (FAILED(pDevice->TestCooperativeLevel())) {
 		return originalReturn;
 	}
 
+	Framework::Draw().RunFrame(pDevice); // Before the ImGui frame, so a mod's HUD layout change lands this frame.
 	Menu::Init(pDevice, (LONG_PTR)WndProc);
 	Menu::RenderImGuiMenu();
-	Menu::UpdateStringTextures(pDevice);
+	Framework::Input().SetMouseCaptured(((Menu::menuEnabled || CalibrationMod::OverlayVisible() || CalibrationMod::InstrumentPanelVisible())
+		&& ImGui::GetIO().WantCaptureMouse) || CalibrationMod::InstrumentPanelWantsInput());
+	Framework::Input().SetKeyboardCaptured(Menu::ImGuiInit && (Menu::menuEnabled || ImGui::GetIO().WantTextInput));
+	D3D::LoadTextures(pDevice);
+	D3DHooks::CheckRecreateTextures(pDevice);
+	Framework::Draw().RunPendingReleases();
+	TwitchMod::RunPerFrameEffects(pDevice);
 	UpdateGameWindowStacking();
 	QualityOfLife::FixNonExclusiveFullscreen();
-	D3DHooks::UpdateUltrawideState(pDevice);
-	GameOverlay::RenderOverlay(pDevice);
-	D3DHooks::RegenerateTwitchNoteColors(pDevice);
-
-	// Last: ImGui and the overlay font restore the game's state through state blocks, which
-	// the stream-source mirror can't see.
-	D3DHooks::SyncStreamSourceMirror(pDevice);
+	// The mod HUD is drawn inside Menu::RenderImGuiMenu's ImGui frame (PrepareImGuiHud/DrawImGuiHud).
 
 	return originalReturn;
 }
 
 /// <summary>
-/// Manage Queue of Twitch Effects.
+/// Reports a mod hook or command that has stopped returning. It can't unstick MainThread, only name the culprit in the log.
 /// </summary>
 /// <returns>NULL. Loops while game is open.</returns>
-unsigned WINAPI HandleEffectQueueThread() {
+unsigned WINAPI StallMonitorThread() {
 	while (!GameState::GameClosing) {
-		if (Twitch::effectQueue.empty() && GameState::IsInSong()) {
-			Twitch::ParseEffectQueue();
-		}
+		Sleep(1000);
 
-		Sleep(250);
+		const auto report = Framework::Stalls().Poll(std::chrono::steady_clock::now());
+		if (!report) continue;
+
+		if (report->kind == Framework::StallMonitor::ReportKind::Stuck) {
+			LOG_ERROR("[Framework] " << report->owner << "::" << report->where << " has been running for "
+				<< report->elapsedMs / 1000 << " s; MainThread is stuck - keybinds and every other mod are frozen until it returns" << std::endl);
+		}
+		else {
+			LOG_WARNING("[Framework] " << report->owner << "::" << report->where << " returned after "
+				<< report->elapsedMs << " ms; MainThread is running again" << std::endl);
+		}
 	}
 	return 0;
 }
@@ -225,12 +303,14 @@ unsigned WINAPI MainThread() {
 
 	Keybindings::InitializeCommands();
 	ModManager::InitializeConfiguration();
-	ModManager::InitializeMods(debug);
 	Framework::Registry().InstantiatePending();
+	ModManager::InitializeMods(debug);
 	ModManager::ApplyStartupMods();
 	Framework::Registry().DispatchInitialize();
+	SettingsMenu::Register();
 
 	auto nextModTick = std::chrono::steady_clock::now() + std::chrono::milliseconds(250);
+	g_modsRunning = true;
 	while (!GameState::GameClosing) {
 		Framework::Inbox().WaitUntil(nextModTick);
 		if (GameState::GameClosing) break;
@@ -245,37 +325,121 @@ unsigned WINAPI MainThread() {
 		const auto now = std::chrono::steady_clock::now();
 		if (now < nextModTick) continue;
 
+		DxvkFrameBudget::Enforce();
+		Framework::RenderLog().Drain([](const char* owner, const char* text) {
+			LOG_INFO("(" << owner << ") " << text << std::endl);
+		});
+
+		bool wantsFastTick = false;
 		if (GameState::GameLoaded) {
 			ModManager::HandlePostGameLoadedMods();
-			Framework::Registry().Tick(GameState::IsInSong() ? Framework::GamePhase::Song : Framework::GamePhase::Menu);
+			wantsFastTick = Framework::Registry().Tick(GameState::Menus::IsInSongModes() ? Framework::GamePhase::Song : Framework::GamePhase::Menu);
 		}
 		else {
 			ModManager::UpdateGameLoadingState();
 			Framework::Registry().Tick(Framework::GamePhase::Loading);
 		}
 
-		// Missed maintenance deadlines are not replayed as a burst of catch-up ticks.
-		nextModTick = std::chrono::steady_clock::now() + std::chrono::milliseconds(250);
+		// Adaptive maintenance cadence: tighten only while a mod is actively watching a deadline (e.g. a
+		// loop end), otherwise idle at 250 ms. Missed deadlines are not replayed as a burst of catch-up ticks.
+		const auto maintenanceInterval = wantsFastTick ? std::chrono::milliseconds(33)   // ~30 Hz while looping
+														: std::chrono::milliseconds(250);
+		nextModTick = std::chrono::steady_clock::now() + maintenanceInterval;
 	}
 
 	CrowdControl::StopServer();
 	Framework::Registry().Shutdown();
+	if (const HANDLE done = ModsShutDownEvent())
+		SetEvent(done);
 
 	return 0;
 }
 
+static DWORD WINAPI ShowUnsupportedVersionNotice(LPVOID) {
+	MessageBoxA(nullptr, "RSMods: this Rocksmith version is not supported. Mods are off.", "RSMods", MB_OK | MB_ICONWARNING);
+	return 0;
+}
+
 /// <summary>
-/// Unhook all threads to take advantage of multi-threading.
+/// Boot patches and the mod threads, still under the loader lock: the contract is on DllMain.
 /// </summary>
 void Initialize() {
 	LogSettings::startupTime = clock();
+	// The identity reads the mapped headers and sums the executable file through imagehlp, an import mapped before DllMain.
+	GameVersion::LogIdentity();
+	if (GameVersion::Current() == Framework::GameVersion::Build::Unknown) {
+		// MessageBox is user32 and would block this thread, so the notice gets its own; it starts once the lock drops.
+		HANDLE notice = CreateThread(nullptr, 0, ShowUnsupportedVersionNotice, nullptr, 0, nullptr);
+		if (notice)
+			CloseHandle(notice);
+		else
+			LOG_ERROR("(STARTUP) Could not start the unsupported-version notice" << std::endl);
+		return;
+	}
+
+	// Host detection and the first RSMods.ini read; a changed host queues a SettingEdits write on a worker thread
+	// that starts once the lock drops. The boot patches below read memory, the cache file and d3d9.dll directly and
+	// write through the engine's protection dispatch; none of it loads a DLL.
+	MemUtil::LogMemoryProtectionPolicy();
+	DirectInputComposite::Install();
+	MissingFileLog::Install();
+	UplayLoginMod::InstallMetadataGuard();
+	MemUtil::BeginBootPatchBundle(Framework::BootPatch::Bundle::SignIn);
+	if (MemUtil::BootPatchMember(Framework::BootPatch::Member::SourceSignIn))
+		UplayLoginMod::Install();
+	if (MemUtil::BootPatchMember(Framework::BootPatch::Member::ProfileCompletion))
+		NativeBegin::InstallProfileCompletion();
+	MemUtil::CommitBootPatchBundle();
+
+	MemUtil::BeginBootPatchBundle(Framework::BootPatch::Bundle::BootLoft);
+	if (MemUtil::BootPatchMember(Framework::BootPatch::Member::BootLoft))
+		BootLoft::Install();
+	MemUtil::CommitBootPatchBundle();
+
+	MemUtil::BeginBootPatchBundle(Framework::BootPatch::Bundle::ProfileAutoLoad);
+	if (MemUtil::BootPatchMember(Framework::BootPatch::Member::ProfileAutoLoad))
+		ProfileAutoLoadMod::Install();
+	MemUtil::CommitBootPatchBundle();
+
+	MemUtil::BeginBootPatchBundle(Framework::BootPatch::Bundle::UltrafastCore);
+	if (UltrafastLoad::Enabled()) {
+		if (GameVersion::IsSeptember2022() || GameVersion::IsLearnAndPlay()) {
+			if (MemUtil::BootPatchMember(Framework::BootPatch::Member::DlcStorePrefetch))
+				BugPrevention::SkipDlcStorePrefetch();
+			if (MemUtil::BootPatchMember(Framework::BootPatch::Member::DlcOwnership))
+				BugPrevention::DeferDlcOwnershipQueries();
+		}
+		if (MemUtil::BootPatchMember(Framework::BootPatch::Member::LazyVfs))
+			LazyVfs::Install();
+		// Automatic Begin only hands over to the replacement completion; without it the title waits for the player.
+		if (MemUtil::BootPatchBundleEnabled(Framework::BootPatch::Bundle::SignIn)
+			&& MemUtil::BootPatchMember(Framework::BootPatch::Member::NativeBegin))
+			NativeBegin::Install();
+	}
+	MemUtil::CommitBootPatchBundle();
+
+	MemUtil::BeginBootPatchBundle(Framework::BootPatch::Bundle::BootIntro);
+	if (UltrafastLoad::Enabled()
+		&& MemUtil::BootPatchMember(Framework::BootPatch::Member::BootIntro))
+		BootIntro::Remove();
+	MemUtil::CommitBootPatchBundle();
+
+	MemUtil::BeginBootPatchBundle(Framework::BootPatch::Bundle::TitleFade);
+	if (UltrafastLoad::Enabled()
+		&& MemUtil::BootPatchMember(Framework::BootPatch::Member::TitleFade))
+		TitleFade::Install();
+	MemUtil::CommitBootPatchBundle();
+
+	MemUtil::BeginBootPatchBundle(Framework::BootPatch::Bundle::DxvkFrameBudget);
+	if (MemUtil::BootPatchMember(Framework::BootPatch::Member::DxvkFrameBudget))
+		DxvkFrameBudget::Install();
+	MemUtil::CommitBootPatchBundle();
 
 	Wwise::Exports::Initialize();
 
+	// Created here, running once the lock drops; nothing in DllMain waits for them.
 	std::thread(MainThread).detach(); // Mod Toggle based on menus
-	std::thread(HandleEffectQueueThread).detach(); // Twitch Effects
-	std::thread(MidiThread).detach(); // MIDI Auto Tuning / True Tuning
-	std::thread(RiffRepeaterThread).detach(); // RR Speed Above 100% Log
+	std::thread(StallMonitorThread).detach(); // Logs a MainThread hook that never returns
 }
 
 /// <summary>
@@ -299,10 +463,10 @@ static std::string PathNextToExecutable(const std::string& fileName) {
 }
 
 void SetupLogging() {
-	// Opt-in: only log to file if RSMods_debug.txt already exists (same as before).
+	// Start a fresh RSMods_debug.txt for every boot.
 	const std::string debugLogPath = PathNextToExecutable("RSMods_debug.txt");
-	const bool debugLogPresent = std::ifstream(debugLogPath).good();
 
+	// Debug only. kernel32 and the static CRT, both initialized before DllMain; nothing waits on the console host.
 	if (debug) {
 		AllocConsole();
 
@@ -313,13 +477,25 @@ void SetupLogging() {
 		freopen_s(&streamConsole, "CONOUT$", "w", stdout);
 	}
 
-	if (debugLogPresent) {
-		Logger::GetInstance().InitFile(debugLogPath);
-	}
+	Logger::GetInstance().InitFile(debugLogPath);
+}
+
+static bool IsRunningUnderGame() {
+	char executable[MAX_PATH]{};
+	GetModuleFileNameA(NULL, executable, MAX_PATH);
+	std::string path(executable);
+	std::string lower;
+	for (char c : path) lower += static_cast<char>(tolower(c));
+	return lower.find("rocksmith2014") != std::string::npos;
 }
 
 /// <summary>
-/// Hook into the game for us to run our own code. **DISPLAYS DEBUG CONSOLE ON DEBUG BUILD**
+/// Startup contract. The game LoadLibrary's this DLL from its input setup, after DirectInput8 exists, so this runs
+/// under the loader lock with game threads alive and no earlier hook point: Initialize stays here to keep the patch
+/// timing. Everything reachable from here is kernel32, the static CRT, file I/O, the patch engine and threads that
+/// nothing here waits for. Never add LoadLibrary or FreeLibrary, registry or COM calls, a wait on another thread, or
+/// an API that loads a DLL on its own (version, shell, WinHTTP); the system XInput loads on the first proxied call.
+/// **DISPLAYS DEBUG CONSOLE ON DEBUG BUILD**
 /// </summary>
 /// <param name="hModule"></param>
 /// <param name="dwReason"></param>
@@ -328,8 +504,12 @@ void SetupLogging() {
 BOOL APIENTRY DllMain(HMODULE hModule, uint32_t dwReason, LPVOID) {
 	switch (dwReason) {
 		case DLL_PROCESS_ATTACH:
-			SetupLogging();
 			DisableThreadLibraryCalls(hModule); // Disables the DLL_THREAD_ATTACH and DLL_THREAD_DETACH notifications. | https://docs.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-disablethreadlibrarycalls
+			if (!IsRunningUnderGame()) {
+				// Running under rundll32 or a generator tool: do not hook the host process
+				return TRUE;
+			}
+			SetupLogging();
 
 			// The game FreeLibrary's xinput1_3 while shutting down its input service, but our hooks and threads stay live until it exits.
 			// Unloading then would jump into freed code, and our std::jthread globals would join under the loader lock (hangs on close).
@@ -338,11 +518,13 @@ BOOL APIENTRY DllMain(HMODULE hModule, uint32_t dwReason, LPVOID) {
 				HMODULE self = nullptr;
 				GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&DllMain), &self);
 			}
-			Proxy::Init(); // Proxy all real XInput commands to the actual xinput1_3.dll.
 			Initialize(); // Inject our mod code.
 			return TRUE;
 		case DLL_PROCESS_DETACH:
-			Proxy::Shutdown(); // Kill Proxy to xinput1_3.dll
+			if (!IsRunningUnderGame()) {
+				return TRUE;
+			}
+			DirectInputCapture::Shutdown();
 
 			if (Menu::ImGuiInit)
 			{
@@ -357,4 +539,20 @@ BOOL APIENTRY DllMain(HMODULE hModule, uint32_t dwReason, LPVOID) {
 	}
 	
 	return TRUE;
+}
+
+/// <summary>
+/// Rundll32-compatible entrypoint to dump the aggregate mod schema manifest to a JSON file.
+/// Usage: rundll32 RSMods.dll,DumpManifest [path\to\mods.manifest.json]
+/// </summary>
+extern "C" __declspec(dllexport) void CALLBACK DumpManifest(HWND, HINSTANCE, LPSTR lpszCmdLine, int) {
+	Framework::Registry().InstantiatePending();
+	std::string outputPath = (lpszCmdLine && *lpszCmdLine) ? lpszCmdLine : "mods.manifest.json";
+	if (outputPath.size() >= 2 && outputPath.front() == '"' && outputPath.back() == '"') {
+		outputPath = outputPath.substr(1, outputPath.size() - 2);
+	}
+	std::ofstream out(outputPath);
+	if (out.is_open()) {
+		out << Framework::SettingsSchema().DumpManifestJson() << std::endl;
+	}
 }

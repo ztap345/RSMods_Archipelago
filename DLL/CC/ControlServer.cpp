@@ -3,7 +3,6 @@
 
 #include <array>
 #include <atomic>
-#include <condition_variable>
 #include <mutex>
 #include <stop_token>
 #include <thread>
@@ -13,8 +12,12 @@
 #include "CCEffect.hpp"
 #include "CCEffectList.hpp"
 #include "CCEnums.hpp"
+#include "ControlServerStartupPolicy.hpp"
+#include "ControlServerWait.hpp"
 
 #include "../D3D/D3DHooks.hpp"
+#include "../GameFolderPath.hpp"
+#include "../SitePatchGroup.hpp"
 
 #pragma comment(lib, "Ws2_32.lib")
 
@@ -26,27 +29,57 @@ using nlohmann::json;
 
 namespace CrowdControl {
 	namespace {
+		using namespace Framework::InstructionPatch;
+
 		std::jthread connectionThread;
 		std::jthread effectThread;
 		std::jthread objectUpdateThread;
+		std::atomic<bool> connectedServicesRequested{};
+		std::atomic<bool> connectedServicesPending{};
+		std::atomic<bool> serverStopping{};
+		// Patch ownership stays on MainThread while the effect threads run.
+		SitePatch::PatchedSiteGroup scrollSpeedPatch("CROWD CONTROL");
 
-		std::mutex waitMutex;
-		std::condition_variable_any wake;
-		std::mutex effectsMutex;
-
-		std::atomic<SOCKET> activeSocket{ INVALID_SOCKET };
-
-		bool WaitFor(std::stop_token stop, std::chrono::milliseconds duration) {
-			std::unique_lock lock(waitMutex);
-			wake.wait_for(lock, stop, duration, [] { return false; });
-			return stop.stop_requested();
+		SiteDescriptor<3> ScrollSpeedSite(const char* name, std::uintptr_t address) {
+			const auto original = MakeBytes(0xD9, 0x43, 0x1C);
+			return SitePatch::MakeSite(name, address, VersionedPattern<3>{
+				ExactPattern(original), ExactPattern(original)
+			}, MakeBytes(0xD9, 0xE8, 0x90));
 		}
 
+		struct WorkerWaits {
+			Waits::StopAwareWait connection;
+			Waits::StopAwareWait effect;
+			Waits::StopAwareWait objectUpdate;
+			Waits::ReconnectSignal reconnect;
+		};
+
+		// Keep worker waits alive through process teardown while threads may still be parked.
+		WorkerWaits& workerWaits = *new WorkerWaits;
+		std::mutex& effectsMutex = *new std::mutex;
+
+		// The configurator writes this once Twitch is authorized.
+		bool TwitchIsConfigured() {
+			std::error_code ec;
+			return std::filesystem::exists(PathNextToGame(L"RSMods\\TwitchAuth.dat"), ec);
+		}
+
+		std::mutex socketMutex;  // Held to close the socket, so another thread never shuts down a closed (reused) handle
+		std::atomic<SOCKET> activeSocket{ INVALID_SOCKET };
 		void CloseActiveSocket() {
+			std::lock_guard lock(socketMutex);
 			const SOCKET socket = activeSocket.exchange(INVALID_SOCKET);
 			if (socket == INVALID_SOCKET) return;
 
 			closesocket(socket);
+		}
+
+		// For other threads: ends a blocked recv but leaves closing to the connection thread, which may still be using it.
+		void ShutdownActiveSocket() {
+			std::lock_guard lock(socketMutex);
+			const SOCKET socket = activeSocket.load();
+			if (socket != INVALID_SOCKET)
+				shutdown(socket, SD_BOTH);
 		}
 	}
 
@@ -126,6 +159,8 @@ namespace CrowdControl {
 				return;
 			}
 
+			Request request{};
+			Response response;
 			try {
 				const std::string command(buffer.data(), currentMessageLength);
 				const json j = json::parse(command);
@@ -133,30 +168,85 @@ namespace CrowdControl {
 				LOG_INFO("Received command:" << std::endl);
 				LOG_INFO(j.dump(2) << std::endl);
 
-				Request request;
 				CrowdControl::Structs::from_json_request(j, request);
 
 				LOG_INFO("Running command" << std::endl);
-				const Response response = RunCommand(request);
+				response = RunCommand(request);
+			}
+			catch (const std::exception& ex) {
+				LOG_ERROR("Invalid Crowd Control request: " << ex.what() << std::endl);
 
+				// Answer anyway: the client waits for a reply to every request. The id is the request's if it was read.
+				response = Response{ request.id, request.code, EffectStatus::Failure, 0, ResponseType::EffectRequest };
+			}
+
+			try {
 				LOG_INFO("Responding to command" << std::endl);
 				SendResponse(socket, response);
 			}
 			catch (const std::exception& ex) {
-				LOG_ERROR("Invalid Crowd Control request: " << ex.what() << std::endl);
+				LOG_ERROR("Couldn't answer a Crowd Control request: " << ex.what() << std::endl);
 			}
 		}
 	}
 
 	/// <summary>
-	/// Opens a TCP socket on localhost, port 45659
-	/// If a socket has been successfully opened, it connects to the effect client (CrowdControl or RSMods GUI)
+	/// One connection to the effect client (CrowdControl or RSMods GUI) on localhost, port 45659: connect, then serve
+	/// requests until it drops, fails, or a reconnect closes it.
+	/// </summary>
+	void ConnectAndServe(std::stop_token stop, const sockaddr_in& serverAddress) {
+		LOG_INFO("Trying to connect to crowd control" << std::endl);
+
+		//Open socket
+		const SOCKET socket = ::socket(AF_INET, SOCK_STREAM, 0);
+		if (socket == INVALID_SOCKET) {
+			LOG_ERROR("Unable to open socket for crowd control" << std::endl);
+			return;
+		}
+
+		activeSocket.store(socket);
+		if (stop.stop_requested()) {
+			CloseActiveSocket();
+			return;
+		}
+
+		//Connect
+		const int connectErr = connect(socket, reinterpret_cast<const sockaddr*>(&serverAddress), sizeof(serverAddress));
+		if (connectErr == SOCKET_ERROR) {
+			const int err = WSAGetLastError();
+			LOG_ERROR("Unable to connect to crowd control - " << err << std::endl);
+			CloseActiveSocket();
+			return;
+		}
+
+		const bool servicesAlreadyRequested = connectedServicesRequested.exchange(true, std::memory_order_acq_rel);
+		const auto action = StartupPolicy::OnConnectionResult(true, servicesAlreadyRequested);
+		if (action == StartupPolicy::Action::StartConnectedServices)
+			connectedServicesPending.store(true, std::memory_order_release);
+
+		//Do client loop
+		ClientLoop(stop, socket);
+		CloseActiveSocket();
+
+		LOG_INFO("Disconnected from crowd control" << std::endl);
+	}
+
+	/// <summary>
+	/// Connects once the game has loaded, then only again when asked: the client asks (WM_COPYDATA "Reconnect") once
+	/// it's listening. Lives as long as the server, so a reconnect never starts or joins a thread.
 	/// </summary>
 	void CrowdControlThread(std::stop_token stop) {
 		using namespace std::chrono_literals;
 
+		const auto firstAttempt = workerWaits.reconnect.Current();
 		while (!GameState::GameLoaded.load()) {
-			if (WaitFor(stop, 5s)) return;
+			if (workerWaits.connection.WaitFor(stop, 5s)) return;
+		}
+
+		if (StartupPolicy::OnServerStart(TwitchIsConfigured()) == StartupPolicy::Action::WaitForClient) {
+			LOG_INFO("Crowd control waits for the configurator: Twitch is not set up" << std::endl);
+			workerWaits.reconnect.Wait(stop, firstAttempt);
+			if (stop.stop_requested()) return;
 		}
 
 		LOG_INFO("Crowd control server starting" << std::endl);
@@ -174,38 +264,9 @@ namespace CrowdControl {
 		}
 
 		while (!stop.stop_requested()) {
-			LOG_INFO("Trying to connect to crowd control" << std::endl);
-
-			//Open socket
-			const SOCKET socket = ::socket(AF_INET, SOCK_STREAM, 0);
-			if (socket == INVALID_SOCKET) {
-				LOG_ERROR("Unable to open socket for crowd control" << std::endl);
-				return;
-			}
-
-			activeSocket.store(socket);
-			if (stop.stop_requested()) {
-				CloseActiveSocket();
-				return;
-			}
-
-			//Connect
-			const int connectErr = connect(socket, reinterpret_cast<const sockaddr*>(&server_address), sizeof(server_address));
-			if (connectErr == SOCKET_ERROR) {
-				const int err = WSAGetLastError();
-				LOG_ERROR("Unable to connect to crowd control - " << err << std::endl);
-				CloseActiveSocket();
-				return;
-			}
-
-			LOG_INFO("Connected to crowd control" << std::endl);
-
-			//Do client loop
-			ClientLoop(stop, socket);
-			CloseActiveSocket();
-
-			LOG_INFO("Disconnected from crowd control" << std::endl);
-			break;
+			const auto attempt = workerWaits.reconnect.Current();
+			ConnectAndServe(stop, server_address);
+			workerWaits.reconnect.Wait(stop, attempt);
 		}
 
 		LOG_INFO("Crowd control stopping" << std::endl);
@@ -220,7 +281,7 @@ namespace CrowdControl {
 		using namespace std::chrono_literals;
 
 		while (!GameState::GameLoaded.load()) {
-			if (WaitFor(stop, 5s)) return;
+			if (workerWaits.effect.WaitFor(stop, 5s)) return;
 		}
 
 		while (!stop.stop_requested()) {
@@ -232,7 +293,7 @@ namespace CrowdControl {
 				}
 			}
 
-			if (WaitFor(stop, 10ms)) return;
+			if (workerWaits.effect.WaitFor(stop, 10ms)) return;
 		}
 	}
 
@@ -244,27 +305,42 @@ namespace CrowdControl {
 		using namespace std::chrono_literals;
 
 		while (!GameState::GameLoaded.load()) {
-			if (WaitFor(stop, 5s)) return;
+			if (workerWaits.objectUpdate.WaitFor(stop, 5s)) return;
 		}
 
 		while (!stop.stop_requested()) {
 			if (GameState::IsInSong()) // Guitarcade games crash if UpdateScales is run. So we will just sleep.
 				ObjectUtil::UpdateScales();
 
-			if (WaitFor(stop, 1s)) return;
+			if (workerWaits.objectUpdate.WaitFor(stop, 1s)) return;
 		}
 	}
 
-	/// <summary>
-	/// Starts or restarts only the TCP connection worker.
-	/// </summary>
-	void StartServerLoop() {
-		connectionThread.request_stop();
-		CloseActiveSocket();
-		wake.notify_all();
+	void StartConnectedServicesIfReady() {
+		const bool startRequested = connectedServicesPending.exchange(false, std::memory_order_acq_rel);
+		const bool stopping = serverStopping.load(std::memory_order_acquire);
+		if (!startRequested || stopping)
+			return;
 
-		if (connectionThread.joinable()) connectionThread.join();
-		connectionThread = std::jthread(CrowdControlThread);
+		effectThread = std::jthread(EffectRunThread);
+		objectUpdateThread = std::jthread(ObjectUtilUpdateThread);
+
+		const auto lessThan = ScrollSpeedSite("scroll-speed less-than",
+			Offsets::patch_scrollSpeedLTTarget.GetValue());
+		const auto greaterThan = ScrollSpeedSite("scroll-speed greater-than",
+			Offsets::patch_scrollSpeedGTTarget.GetValue());
+		scrollSpeedPatch.Install("Scroll-speed patches", SitePatch::ReadSite, lessThan, greaterThan);
+
+		LOG_INFO("(CROWD CONTROL) Client connected; effects started" << std::endl);
+	}
+
+	/// <summary>
+	/// Drops the current connection, if any, and connects again. Called from the game's window thread when the client
+	/// asks, so it only flags the connection thread instead of restarting it.
+	/// </summary>
+	void RequestReconnect() {
+		ShutdownActiveSocket(); // Ends a live connection's recv, so the thread comes round to connect again.
+		workerWaits.reconnect.Signal();
 	}
 
 	/// <summary>
@@ -273,27 +349,35 @@ namespace CrowdControl {
 	void StartServer() {
 		if (connectionThread.joinable()) return;
 
-		StartServerLoop();
-		effectThread = std::jthread(EffectRunThread);
-		objectUpdateThread = std::jthread(ObjectUtilUpdateThread);
-
-		// Patch scroll speed to be 10x faster
-		MemUtil::PatchAdr(Offsets::patch_scrollSpeedLTTarget, (UINT*)Offsets::patch_scrollSpeedChange, 3);
-		MemUtil::PatchAdr(Offsets::patch_scrollSpeedGTTarget, (UINT*)Offsets::patch_scrollSpeedChange, 3);
+		serverStopping.store(false, std::memory_order_release);
+		connectedServicesRequested.store(false, std::memory_order_release);
+		connectedServicesPending.store(false, std::memory_order_release);
+		connectionThread = std::jthread(CrowdControlThread);
 	}
 
 	void StopServer() {
-		connectionThread.request_stop();
-		effectThread.request_stop();
-		objectUpdateThread.request_stop();
+		serverStopping.store(true, std::memory_order_release);
+		connectedServicesPending.store(false, std::memory_order_release);
+		if (connectionThread.joinable())
+			connectionThread.request_stop();
+		if (effectThread.joinable())
+			effectThread.request_stop();
+		if (objectUpdateThread.joinable())
+			objectUpdateThread.request_stop();
 
 		// request_stop() cannot interrupt a blocking recv(), so close the socket as well.
 		CloseActiveSocket();
-		wake.notify_all();
 
-		if (connectionThread.joinable()) connectionThread.join();
-		if (effectThread.joinable()) effectThread.join();
-		if (objectUpdateThread.joinable()) objectUpdateThread.join();
+		if (connectionThread.joinable())
+			connectionThread.join();
+		if (effectThread.joinable())
+			effectThread.join();
+		if (objectUpdateThread.joinable())
+			objectUpdateThread.join();
+
+		if (scrollSpeedPatch.NeedsLifetime()) {
+			scrollSpeedPatch.Restore("Scroll-speed patches restored");
+		}
 	}
 
 	namespace Structs {

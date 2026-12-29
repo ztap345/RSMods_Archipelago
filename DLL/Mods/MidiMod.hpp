@@ -1,35 +1,104 @@
 #pragma once
 
+#include <chrono>
+#include <cstdint>
+#include <optional>
+
 #include "../Framework/Framework.hpp"
+#include "../GameState.hpp"
+#include "Midi.hpp"
+#include "MidiRouting.hpp"
+#include "MidiTuning.hpp"
+
+namespace MidiTuning {
+	// The multiplayer options screen appears before a split-screen game exists.
+	inline bool IsMultiplayerFlow(std::string_view menu, bool previous) {
+		if (menu == "MP_Main" || menu == "MP_Options" || menu == "Split_Game")
+			return true;
+		if (Contains(menu, GameState::multiplayerTuners))
+			return true;
+		if (menu == "MainMenu" || menu == "LearnASong_Game" || Contains(menu, GameState::preSongTuners))
+			return false;
+		return previous;
+	}
+
+	inline bool DeferSongExit(std::string_view menu) {
+		return menu == "SelectionListDialog";
+	}
+
+	inline bool AllowSongFallback(bool failedTunerRead) {
+		return !failedTunerRead;
+	}
+}
 
 // Drives the MIDI auto-tuning cluster: scans for MIDI devices, auto-tunes the pedal in the pre-song tuner and
 // again once the song starts, and reverts the pedal when leaving a song. The Midi namespace helper does the
 // real work; this mod owns the per-tick scheduling that used to live in ModManager's game loop.
-//
-// Always active (no IsEnabled gate): each feature must keep running even when AutoTuneForSong is off - the
-// MIDI-in listener is gated on MidiInDevice alone, and the pedal revert is driven by the auto-tune latch
-// flags rather than the setting - so the mod self-gates each feature internally instead.
 class MidiMod : public Framework::IMod {
 public:
 	MOD_ID(MidiMod)
 
-	// Reserves pedal tuning. The sole claimant today, so it has no runtime effect yet; it declares the
-	// resource (default priority 0) so a future higher-priority DropPedal can take over tuning by claiming the
-	// same resource, which suppresses this mod.
+	bool IsEnabled(const Framework::ModContext& c) const override; // AutoTuneForSong
+
+	// Reserves pedal tuning at the default priority 0. Another mod that retunes the guitar (DropPedal) claims the
+	// same resource; when both are on, the higher priority runs and the other is suppressed.
 	std::vector<std::string_view> ClaimsExclusive() const override;
+	Framework::SettingDefs Settings() const override;
 
 	void OnInitialize(Framework::ModContext& c) override;
-	void OnTick(Framework::ModContext& c) override;     // Device scanning (post-load only).
-	void OnMenuTick(Framework::ModContext& c) override; // Pedal revert + tuner auto-tune.
-	void OnSongTick(Framework::ModContext& c) override; // In-song auto-tune.
+
+	void OnEnabled(Framework::ModContext& c) override;
+	void OnTick(Framework::ModContext& c) override;
 	void OnDisabled(Framework::ModContext& c) override;
-	void OnSongExit(Framework::ModContext& c) override;
+	void OnShutdown(Framework::ModContext& c) override;
 	void OnSettingsChanged(Framework::ModContext& c) override;
 
 private:
-	void ScanForMidiDevices(Framework::ModContext& c);
-	void RevertTuningWhenLeavingSong();
-	void AutoTuneInTuner(Framework::ModContext& c);
-	void AutoTuneInSong(Framework::ModContext& c);
-	void RevertTuning();
+	using Clock = std::chrono::steady_clock;
+	static constexpr std::chrono::milliseconds SongTuningSettleTime{ 1500 };
+	static constexpr std::chrono::milliseconds TuningReadTime{ 2000 };
+
+	struct TuneAttempt {
+		std::optional<Clock::time_point> tunerUntil;
+		std::optional<Clock::time_point> songAt;
+		bool tunerFailed = false;
+		bool songAttempted = false;
+		bool manualRequested = false;
+	};
+
+	struct Seat {
+		Midi::Setup setup;
+		Midi::Player pedal;
+		TuneAttempt attempt;
+		MidiRouting::SongIdentity song;
+		int inputPort = -1;
+		bool showOffset = false;
+		bool enabled = false;
+		bool automatic = false;
+	};
+
+	std::array<Seat, 2> seats;
+	std::array<int, 2> desiredInputs{ -1, -1 };
+	uint64_t appliedDeviceGen = 0;
+	bool active = false;
+	bool multiplayer = false;
+	bool sharedChannel = false;
+	bool wasInTuner = false;
+	bool nonstop = false;
+	std::atomic<std::shared_ptr<const std::vector<MIDIOUTCAPSA>>> debugDevices;
+	std::atomic<int> debugProgram{ -1 };
+	std::atomic<int> debugControl{ -1 };
+
+	bool MultiplayerHere() const;
+	bool SeatAvailable(unsigned seat) const;
+	void ApplyDeviceSnapshot();
+	void RefreshGate();
+	void UpdateInputs();
+	void StopMidiIn();
+	void AutoTuneInTuner(Framework::ModContext& c, unsigned seat);
+	void AutoTuneInSong(Framework::ModContext& c, unsigned seat);
+	void FinishSong(Seat& seat);
+	void PublishHud(Framework::ModContext& c);
+	void SendDebugMessages();
+	void DrawMenu();
 };

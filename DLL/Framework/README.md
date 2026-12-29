@@ -19,41 +19,136 @@ instead of `ModManager` doing it, and adding a mod is adding one `.cpp` rather t
 - **Hooks must not block.** `MainThread` also drains keybind commands, so a sleeping hook freezes
   every keybind and every other mod's tick, including the one that would undo the wait. To wait,
   hold a `steady_clock` deadline and return early until a later tick passes it (see
-  `ExtendedRangeMod`); to do real work, own a thread and join it in `OnShutdown`.
+  `ExtendedRangeMod`); to do real work, own a thread and join it in `OnShutdown`. The framework times
+  every hook and logs a throttled warning when one runs over budget on `MainThread`, so a slow hook is
+  surfaced instead of shipping silently, and a monitor thread names any hook or command that has been
+  running for 5 s (see [`docs/hook-watchdog.md`](docs/hook-watchdog.md)).
 - **No raw input/WndProc surface.** `Keybindings` remains the Win32 adapter and never exposes
   consumable window messages to mods. It snapshots key events into non-consumable `KeyEvent`s;
   mods register named commands through `ModContext`.
 
 ## Host wiring (`dllmain.cpp`)
 
-- `MainThread` - `InstantiatePending()` → `ApplyStartupMods` → `DispatchInitialize()`, then
-  `Registry().Tick(phase)` each loop, and `Registry().Shutdown()` after the loop.
+- `MainThread` - `InstantiatePending()` → `ModManager::InitializeMods` → `ApplyStartupMods` →
+  `DispatchInitialize()`, then each loop `DispatchCommands` on every wake and `Registry().Tick(phase)`
+  on the maintenance tick, and `Registry().Shutdown()` after the loop. `InstantiatePending` comes first
+  because `InitializeMods` loads settings from the schemas it registers.
+- `WndProc` `WM_CLOSE` - sets `GameClosing`, wakes `MainThread` and waits up to 10 s for `Registry().Shutdown()`
+  to return before the game's own close runs, so every mod's `OnShutdown` finishes before the process exits.
 - `WndProc` `WM_COPYDATA` - `Keybindings::UpdateSettingsOnGUIChange` posts the settings mutation
   as a closure onto the `MainThreadInbox` instead of applying it on the message thread.
 - `WndProc` key messages - snapshot modifiers/repeat state and post a `KeyEvent` to the same
   `MainThreadInbox`, the single main-thread work queue (see below). Commands are delivered promptly
-  on `MainThread`; the 250 ms maintenance tick is not accelerated and missed deadlines are not
-  replayed as catch-up bursts.
+  on `MainThread`; key input doesn't bring the maintenance tick forward (it runs every 250 ms, or
+  33 ms while a mod calls `ctx.RequestFastTick()`) and missed deadlines are not replayed as
+  catch-up bursts.
 
 ## Adding a mod
 
-1. `Mods/MyMod.hpp`: a class deriving `Framework::IMod`; put `MOD_ID(MyMod)` in its public
-   section, read settings via explicit `Settings::Setting` keys, and keep state as members.
-2. `Mods/MyMod.cpp`:
-   ```cpp
-   #include "stdafx.h"
-   #include "MyMod.hpp"
-   static Framework::ModRegistrar<MyMod> _myReg;   // MUST be in the .cpp, never a header.
-   ```
-   The static registrar only pushes a POD factory node at load time (loader-lock safe); the
-   registry constructs the mod later from MainThread (`InstantiatePending`).
-3. If you migrated logic out of `ModManager`, delete it there. Cross-tick state a mod carried through the
-   game loop should become a member of the mod (or, for a signal another mod reads, a flag on the relevant
-   namespace helper).
+1. **Scaffold it:** `powershell Build/New-Mod.ps1 -Name ShowBpm` writes `Mods/ShowBpmMod.hpp/.cpp`
+   (a mod with one toggle that builds as-is) and lists both in `DLL.vcxproj` and `.filters`.
+2. **Write the mod.** Declare every setting and key binding in `Settings()` and read them through
+   `ctx`. Keep state as members.
+3. **Build `RSMods.sln`** (Release|Win32). A `.cpp` that isn't listed in `DLL.vcxproj` fails the build
+   by name: an unlisted file never compiles, so its mod would otherwise silently not exist.
+4. **Regenerate the manifest:** `powershell DLL/Framework/Tests/BuildAndRun.ps1 -DumpManifest`. The GUI
+   renders its settings screen and keybindings page from it, so there's no GUI code to write.
+
+That's the whole list. A mod doesn't edit `Settings.hpp`/`.cpp`, `ModManager`, `dllmain.cpp`,
+`D3DHooks` or the GUI.
+
+A mod kept in its own repo goes in `DLL/ExternalMods/<repo>/` instead and needs no project entries; see
+[`../ExternalMods/README.md`](../ExternalMods/README.md).
+
+### Worked example: a toggle, a hotkey and a HUD line
+
+```cpp
+namespace {
+	// Every mod's settings share one key space, so keys carry the mod's name.
+	constexpr char kEnabled[] = "ShowBpmEnabled";
+	constexpr char kToggleKey[] = "ShowBpmKey";
+}
+
+SettingDefs ShowBpmMod::Settings() const {
+	return {
+		SettingDef::Toggle(kEnabled, "Show BPM")
+			.Hint("Shows the song's tempo in the top right corner."),     // becomes the GUI tooltip
+		Framework::KeyBind(kToggleKey, "Show / Hide BPM", "J"),           // appears on the keybindings page
+	};
+}
+
+bool ShowBpmMod::IsEnabled(const ModContext& c) const {
+	return c.IsOn(kEnabled);   // the registry activates and deactivates the mod from this
+}
+
+void ShowBpmMod::OnInitialize(ModContext& c) {
+	c.Commands().BindSetting(kToggleKey, KeyEdge::Up, Availability::Active,
+		[this](ModContext&, const KeyEvent&) { shown = !shown; });
+}
+
+void ShowBpmMod::OnSongTick(ModContext& c) {
+	c.Hud().Set("bpm", { HudAnchor::TopRight, 10 },
+		{ .visible = shown, .text = std::to_string(CurrentBpm()) + " BPM" });   // CurrentBpm(): your game read
+}
+
+void ShowBpmMod::OnSongExit(ModContext& c) {
+	c.Hud().Set("bpm", { HudAnchor::TopRight, 10 }, {});   // otherwise the last line stays up in the menus
+}
+```
+
+Things worth knowing:
+
+- **Setting keys** live in the mod as `constexpr` strings, as above; the schema is the source of truth.
+  The `Settings::Setting` constants in `Settings.hpp` are how the older mods were written; new mods don't
+  need to add one.
+- **Hooks:** `OnTick` runs every active tick in every phase, including `Loading` (guard game memory
+  there), before `OnMenuTick`/`OnSongTick`. A mod that must undo its patch when switched off keeps the
+  toggle check inside its ticks and reverts in `OnDisabled`; an apply-only mod can gate on `IsEnabled()`.
+- **HUD elements** are cleared automatically when the mod deactivates. A mod that owns one must be
+  `Active` whenever it can show, so gate the element's visibility, not the mod.
+- **Game addresses** can be a `VersioningStruct` in the mod's own `.cpp`; shared ones live in
+  `Offsets.cpp`.
 
 `MOD_ID(Type)` makes the internal framework ID match the concrete class name and verifies that
 its argument names the containing class. IDs must be **unique**; duplicates are rejected at
-registration. They are deliberately separate from settings keys.
+registration. They are deliberately separate from settings keys. The
+`static Framework::ModRegistrar<T>` line must stay in the `.cpp`, never a header: it only pushes a POD
+factory node at load time (loader-lock safe), and the registry constructs the mod later on MainThread.
+
+### Patching game memory
+
+Use `Framework::InstructionPatch::MakeSite` to describe exact expected bytes for each supported build.
+Use `UnavailablePattern` for an unconfirmed build and `LnpSites::Expand` for Learn & Play absolute
+operands; those operands are based on the live module address. `CaptureSites` checks the live bytes and
+stores the originals. `SitePatch::PatchedSiteGroup` is the adapter used by host and mod callers; it owns
+the `MemUtil::PreparedPatchSet` that installs and restores those sites. `PreparedPatchSet` is the only
+code-memory writer.
+
+A site both builds have is a row in each table: `SeptSites.hpp` holds the September 2022 VA and bytes,
+`LnpSites.hpp` the Learn & Play RVA and bytes, under the same name. `GameVersion::CheckedSite(owner, name,
+SeptSites::kX, LnpSites::kX)` byte-checks the running build's row and logs a mismatch.
+`Tests/VerifySeptSites.py` and `Tests/VerifyLnpSites.py` check each table against its game image.
+
+- **Keep the owner with the patch.** Keep a group alive while its replacement bytes are installed.
+  Restore only through the same group, and only while its replacement bytes still own the site. Never
+  restore from inside a hook: code may already be executing its callback.
+- **Read the outcome.** `Installed` means replacement bytes were verified and the instruction cache was
+  flushed; `Original` means the original bytes were confirmed; `RollbackIncomplete` means the result is
+  unresolved. Keep an incomplete group, surface the failure to the owning mod, and do not retry it every
+  tick. A mod that cannot install its required patch must not remain `Active`.
+- **A boot bundle is host-owned.** It stages related startup sites as one transaction before the registry
+  exists, and its settings take effect on the next start. It does not imply that the game has no native
+  threads: this proxy loads after DirectInput8 creation, so game threads can already run when `DllMain`
+  and boot bundles commit. Pausing every other thread is opt-in per set
+  (`PreparedPatchSet::RequireThreadExclusion`) and reserved for the allocator groups: general pausing made
+  the protected executable exit silently. Any other code patch needs its own reasoning for why the site is
+  not executing while it is written.
+- **Hooks run on the game's thread, not `MainThread`.** They have no `ModContext`, cannot report an
+  exception to the registry, and must not block. Cache any setting a hot hook needs. The framework has
+  no registry for game functions; when multiple mods need one site, move the hook into core and expose
+  an event, as `DeviceEvents` does for D3D.
+- **A green build does not prove execution.** Run the Win32 memory-protection tests and have the owner
+  boot the game before treating a patch as hardware-verified.
 
 ## Lifecycle state machine
 
@@ -62,37 +157,56 @@ Registered ──OnInitialize──▶ Inactive ──OnEnabled──▶ Active
      │                          ▲                       │
      │ OnInitialize throws      └───────OnDisabled──────┘
      ▼
-  Faulted ◀──────────── OnEnabled / tick hook throws
+  Faulted ◀──── IsEnabled / OnEnabled / tick hook / OnSettingsChanged / command / render callback throws
+     │
+     └── Retry faulted (mod status view) ──▶ Registered, OnInitialize again
 ```
 
 - **Inactive** means initialized but not effectively active. It covers a mod that never activated,
   one the user disabled, and one **suppressed** by losing a resource conflict; their next valid
-  transition is identical (the suppressed-vs-disabled distinction survives only in the log line).
+  transition is identical (the suppressed-vs-disabled distinction lives in the log line and the
+  mod status snapshot, not in the state).
 - **Effective activation** = `IsEnabled()` **and** winning every resource it contends for. Only
-  `Active` mods get tick hooks. A mod leaving `Active` reverts **synchronously** (there are no
-  in-flight callbacks to wait for): its `OnDisabled` runs in the same `Tick` that deselects it.
+  `Active` mods get tick hooks. A mod leaving `Active` reverts **synchronously**: its `OnDisabled` runs
+  in the same `Tick` that deselects it, without waiting for the render thread, which may still be in one
+  of its draw or frame callbacks. So textures and other render-side resources are released through the
+  deferred render-thread path (`RequestTextureRelease`), in `OnShutdown` too.
 - **Ordering guarantees** (edges are per-mod, not global phase edges):
   - Activate in a song: `OnEnabled → OnSongEnter → OnTick → OnSongTick`
   - Deactivate in a song: `OnSongExit → OnDisabled`
   - Enable mid-song fires `OnSongEnter`; disable mid-song fires `OnSongExit`; nothing is missed
     (per-mod `inSong` tracked relative to *its own* activation).
 - **Failure policy**:
-  - `OnInitialize`/`OnEnabled` throw → **Faulted** (never runs again). `OnEnabled` must be
+  - `OnInitialize`/`OnEnabled` throw → **Faulted**: it stops running until the user presses *Retry
+    faulted* in the mod status view ([`docs/mod-status.md`](docs/mod-status.md)). `OnEnabled` must be
     strongly exception-safe, as `OnDisabled` is *not* called on a failed enable.
-  - A tick hook (`OnTick`/`OnMenuTick`/`OnSongTick`/`OnSongEnter`) throws → the mod is faulted
-    immediately and receives a best-effort `OnDisabled` revert.
+  - A command binding throws → the mod's remaining key events are dropped and it faults like a hook.
+  - `IsEnabled` throws → faulted like a hook (retryable), not treated as disabled.
+  - A render-thread callback (draw, frame, device, ImGui menu, overlay or font load) throws → the render
+    thread stops calling the mod at once and the next
+    MainThread pass faults it like a hook ([`docs/draw-registry.md`](docs/draw-registry.md) §8.10).
+  - A tick hook (`OnTick`/`OnMenuTick`/`OnSongTick`/`OnSongEnter`/`OnSongExit`) or
+    `OnSettingsChanged` throws → the mod is faulted immediately; an `Active` one receives a best-effort
+    `OnDisabled` revert first. If `OnDisabled` throws during a normal disable or suppression, teardown
+    faults the mod; keep any unresolved patch group owned and do not retry it from `OnDisabled`. An
+    `OnSongExit` throw during teardown remains best-effort because the mod is already leaving.
 - **Shutdown**: `OnSongExit`(if in song) → `OnDisabled`(if active) → `OnShutdown`, then the
-  registry destroys the mod objects.
+  registry drops every registration but keeps the mod objects alive until it is destroyed itself
+  (process exit): the game keeps rendering while it closes, and a frame already in flight may still
+  call a mod's menu or draw callback.
 
 ## Conflicts & resources
 
-Some mods can't run together (e.g. **DropPedal** and **MIDI auto-tune**) both drive tuning. They
-express that by claiming the same named exclusive resource:
+Some mods can't run together (e.g. MIDI auto-tune and any other mod that retunes the guitar, like
+DropPedal). They express that by claiming the same named exclusive resource:
 
 ```cpp
 std::vector<std::string_view> ClaimsExclusive() const override { return { "tuning-controller" }; }
 int Priority() const override { return 10; }   // one GLOBAL priority per mod
 ```
+
+`MidiMod` holds `tuning-controller` at priority 0, and only while `AutoTuneForSong` is on, so another tuning
+mod contends with it only when the player has turned both on.
 
 Among all *enabled* mods claiming a resource the highest-`Priority()` one wins it; a mod that loses
 any resource it claims is suppressed (its `OnDisabled` reverts its game state). The resolver
@@ -102,17 +216,47 @@ already-activated mod. `Tick` deactivates losers before activating winners; beca
 `OnDisabled` reverts synchronously, it releases its resources before any winner is activated, so a
 contested handoff can't double-acquire in a single pass.
 
-> **Rendering.** The framework has no render surface. Mods that draw contribute to the shared
-> `GameOverlay` HUD directly (as they do any other shared subsystem). A framework-owned per-frame
-> render-callback subsystem once existed and was removed as unused — see
-> [`docs/render-hooks.md`](docs/render-hooks.md) for what it was and the one condition to revive it.
+`Priority()` orders mods **against each other only**. CrowdControl effects claim the same named
+resources through the ledger (`docs/resource-ledger.md`), but registry-vs-CC arbitration is
+**first-come, not priority**: a running CC effect holding a resource suppresses every mod claiming it
+regardless of the mod's priority, and a mod already holding one makes the CC effect retry.
+
+## On-screen display & in-game menus
+
+The framework manages two decoupled UI interaction surfaces for mods:
+- **HUD on-screen display (`ctx.Hud()`):** Snapshot-based text rendering anchored to semantic screen locations (`TopLeft`, `TopCenter`, `TopRight`, `TopTuning`, `HighwayLeft`, `MenuBanner`, `BottomRight`). The renderer copies snapshots on the D3D thread while mods publish on `MainThread`. Anchors lay out in the whole display, or in a narrower band a mod sets with `Hud().SetLayoutAspect()`. See [`docs/hud-registry.md`](docs/hud-registry.md).
+- **In-game settings menu (`ctx.Menu()`):** Host-agnostic registry for ImGui settings drawers (`MidiMod`, `CalibrationMod`, `MicrophoneVolumeOverrideMod`, `VoiceOverControlMod`). Dispatched safely during `Hook_EndScene` with per-mod exception isolation. See [`docs/menu-registry.md`](docs/menu-registry.md).
+- **Overlay input capture (`Framework::Input()`):** while the menu is open and ImGui wants the mouse, the game's DirectInput mouse reads come back empty, so clicks and scrolls on a panel stop reaching the game. Host-driven; mods don't call it. See [`docs/input-capture.md`](docs/input-capture.md).
+- **Procedural texture generation (`D3D::`):** Decoupled graphics utility layer for procedural texture generation (solid, gradient, CRC hashing). Mod-specific textures are owned by their respective mods (`ExtendedRangeMode`, `CustomHighwayColorsMod`) and regenerated at the `Hook_EndScene` frame boundary. See [`docs/texture-utilities.md`](docs/texture-utilities.md).
+
+The framework also publishes a read-only **mod status snapshot** (`Registry().StatusSnapshot()`):
+every mod's effective state (`Active` / `Disabled` / `Suppressed` / `Faulted`), surfacing the
+disabled-vs-suppressed distinction that `ModState` collapses and the log line otherwise owns alone. The
+in-game `RS Mods` window renders it behind an opt-in `Mod status` toggle. See [`docs/mod-status.md`](docs/mod-status.md).
+
+- **In-game overlays (`ctx.Menu().RegisterOverlay`):** an ImGui drawer that runs every frame while the mod is active, menu open or not, for anything beyond a HUD text line; `RegisterFonts` adds atlas fonts for it. See [`docs/menu-registry.md`](docs/menu-registry.md).
+- **Draw interception and render-thread callbacks (`ctx.Draw()`):** per-draw interceptors (optionally changing device state for one draw via `ctx.AfterDraw`), plus per-frame, before-reset and device-reset callbacks for mods with render-side state. See [`docs/draw-registry.md`](docs/draw-registry.md).
+- **Audio input (`ctx.Audio()`):** processors that edit the guitar signal before pitch detection, fed by a mod that hooks the audio input, per capture stream (player). See [`docs/audio-input.md`](docs/audio-input.md).
+
+> For the history of the retired render-hook subsystem, and why the frame/reset callbacks don't need its
+> machinery, see [`docs/render-hooks.md`](docs/render-hooks.md).
+
+The contributor-facing configuration seam is decoupled via **declarative settings schemas**: mods
+declare their configurable settings via `virtual SettingDefs Settings() const`, from which the DLL
+drives INI loading and defaults in `Settings.cpp`, and exports `mods.manifest.json` for the GUI.
+See [`docs/settings-schema.md`](docs/settings-schema.md).
+
+How third-party mods should be allowed to *ship* — out-of-tree repos vs. runtime binary loading vs. the
+trust boundary, and why review becomes a badge rather than a merge gate — is worked through in
+[`docs/plugin-distribution.md`](docs/plugin-distribution.md). Short version: the internal C++ API stays
+unfrozen; make the source surface zero-core-edit first, freeze a C ABI only once it stops moving.
 
 ## Main-thread inbox
 
 `MainThreadInbox` (`Inbox()`) is the single main-thread work queue. Foreign threads post to it -
 `WndProc` key input, GUI/`WM_COPYDATA`/Twitch/CrowdControl/render-thread settings writes, and the
 window-close wake - and `MainThread` blocks in `WaitUntil`, then drains the two queues at their own
-cadences: key events every command-dispatch pass, settings closures on the 250 ms maintenance tick.
+cadences: key events every command-dispatch pass, settings closures on the maintenance tick.
 
 The wake semantics mirror those cadences. Key events wake on a non-empty queue, because they are
 drained every pass and the predicate self-clears. Settings and the close signal set a **one-shot**
@@ -153,9 +297,9 @@ rule. Fixed-key commands use a final internal pass matching the old inline-host-
 These passes are router implementation details; binding refreshes log physical collisions rather
 than rejecting user configuration.
 
-Force Enumeration is owned by `EnumerationMod`, while the fixed Delete auto-tune intent is owned by
-`MidiMod`. Only the Ctrl+A settings reload and Backspace debug-menu shortcuts remain host-owned in
-`Keybindings`. Input received before `GameLoaded` is discarded at dispatch and is never replayed afterward.
+Force Enumeration is owned by `EnumerationMod` and manual MIDI auto-tune by `MidiMod`.
+Settings reload is host-owned and configurable in `Keybindings`.
+Input received before `GameLoaded` is discarded at dispatch and is never replayed afterward.
 
 ## Settings
 
@@ -182,9 +326,9 @@ reload path stays outside the lock.
 
 ## Testing
 
-The framework has no game or Windows dependencies, so it is unit-tested in isolation. `Tests/`
-holds four standalone console programs (`ConflictResolverTests`, `CommandRouterTests`,
-`MainThreadInboxTests`, `StateMachineTests`), each with its own `main()` that returns non-zero on failure.
+The framework has no game or Windows dependencies, so it is unit-tested in isolation, in one Google
+Test executable: `Tests/UnitTests/UnitTests.vcxproj`, with one file per area in `Tests/UnitTests/Cases/`.
+`Tests/UnitTests/CONVERTING.md` explains how to add a test.
 
 Build and run them all with:
 
@@ -192,6 +336,39 @@ Build and run them all with:
 DLL/Framework/Tests/BuildAndRun.ps1
 ```
 
-The script locates MSVC via `vswhere`, compiles each test against only the framework translation
-units it needs, and runs it. AppVeyor runs the same script as a `test_script` step (`appveyor.yml`),
-so a failing test fails the build (and skips deploy) and the tests can't rot out of compilation.
+The script locates MSBuild via `vswhere`, builds `UnitTests.vcxproj` (Release|Win32) and runs
+`UnitTests.exe`. The Windows build runs the same script (`.github/workflows/windows.yml`),
+so a failing test fails the build (and skips publishing) and the tests can't rot out of compilation.
+
+`Tests/BuildAndRun.sh` does the same with g++ or clang++, on Linux, WSL or macOS; the Windows-only cases compile out. GitHub Actions runs it on
+Ubuntu and macOS (`.github/workflows/framework-portable.yml`) when the framework changes.
+
+## Other hosts
+
+The framework can be used by a host other than the Windows DLL ([the plan](docs/other-hosts.md)). Everything here builds with g++ as well as MSVC,
+without `windows.h` or `stdafx.h`; `DrawRegistry` and `DeviceEvents` only name Direct3D types, but they serve only
+the D3D9 hooks. A host provides what `dllmain.cpp` and `ModManager` do on Windows:
+
+- **Loop:** `InstantiatePending()`, load the settings, `DispatchInitialize()`, then `DispatchCommands` and `Tick`
+  from one thread, and `Shutdown()`.
+- **Keys:** post `KeyEvent`s to `Inbox()`, and give `Commands().SetKeyResolver` a function from a key setting to its
+  code. `virtualKey` is a Windows virtual-key code on every platform, because `RSMods.ini` stores key binds by those
+  names (`VirtualKeyFromName`), so a host maps its own key codes to them.
+- **Settings:** `SettingValues().Load(reader)` with any reader that has `CSimpleIniA`'s `GetValue` and
+  `GetLongValue`. Off Windows, SimpleIni needs `ConvertUTF.c` or ICU, or `SI_NO_CONVERSION` for the narrow API alone.
+- **Declarations:** a mod that exists on Windows too doesn't declare its settings again. It keeps the Windows mod's
+  `Id()` and returns `manifest.ForMod(Id())` from `Settings()`, with `manifest` a `SettingsManifest` of
+  `mods.manifest.json`, which the host embeds or ships. The DLL stays that file's only writer. A mod adds its own
+  settings to that list, and uses `manifest.Setting(key)` to take only some, or to reword one with `.Hint()` where it
+  behaves differently. A mod only this host has declares `Settings()` as usual.
+- **Its own manifest:** dump `SettingsSchema().DumpManifestJson()` from the host's build and ship it as
+  `mods.manifest.json` next to the GUI, the same way a build with external mods does. It lists exactly what that build
+  has, so the GUI shows the host's own mods and none of the Windows-only ones, with no platform list to keep in step.
+  The file is build output: generate it on every build, outside the repo root. `.gitignore` covers
+  `mods.manifest.json` everywhere but the root, and CI fails if one is force-added, since a second copy would drift
+  from the Windows declarations. The one at the root belongs to the DLL. Off Windows the GUI won't start without its
+  own, because its built-in list is the Windows one.
+- **Keeping one source:** the same build step fails on anything in `manifest.Conflicts(SettingsSchema().GetAll())`, so a
+  shared key can't drift from Windows in its INI location, type, default or choices. Labels and hints may differ.
+
+`Tests/UnitTests/Cases/HeadlessHostTests.cpp` is the smallest host there is, with no game or window.

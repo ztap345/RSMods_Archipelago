@@ -1,0 +1,5296 @@
+[
+  {
+    "key": "SkipGuitarcadeTuner",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "SkipGuitarcadeTuner"
+    },
+    "type": "Bool",
+    "default": "on",
+    "label": "Skip Guitarcade Tuner",
+    "hint": "Skips the pre-song tuner when launching Guitarcade games (preserves Gone Wailin' calibration).",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "GuitarcadeTunerSkipMod",
+    "entry": "SkipGuitarcadeTuner",
+    "heading": "Tuning",
+    "entryTitle": "Skip Guitarcade Tuner"
+  },
+  {
+    "key": "TunerPitchFixEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "TunerPitchFixEnabled"
+    },
+    "type": "Bool",
+    "default": "on",
+    "label": "Fix Sharp Tuner Reading",
+    "hint": "Fixes the game's pitch detector reading up to 12 cents sharp.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "TunerPitchFixMod",
+    "entry": "TunerPitchFixEnabled",
+    "heading": "Tuning",
+    "entryTitle": "Fix Sharp Tuner Reading"
+  },
+  {
+    "key": "TuningSortFollowsFile",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "TuningSortFollowsFile"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Sort Tunings in Tuning File Order",
+    "hint": "When a song list is sorted by tuning, the tunings follow their order in RSMods' custom tunings file (CustomMods/tuning.database.json). Tunings that aren't in the file come after them. Applies the next time a song list opens, but a changed file needs a game restart.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "TuningSortMod",
+    "entry": "TuningSortFollowsFile",
+    "heading": "Tuning",
+    "entryTitle": "Sort Tunings in Tuning File Order"
+  },
+  {
+    "key": "NonStopPlayLengthEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "NonStopPlayLengthEnabled"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Custom Nonstop Play Limits",
+    "hint": "Replaces the choices on Nonstop Play's PLAY TIME slider with your own list, so you can pick longer sessions, or no limit, in the game. Changes take effect the next time the game starts.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "NonStopPlayLengthMod",
+    "entry": "NonStopPlayLengthEnabled",
+    "heading": "Practice",
+    "entryTitle": "Custom Nonstop Play Limits"
+  },
+  {
+    "key": "NonStopPlayLengthOptions",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "NonStopPlayLengthOptions"
+    },
+    "type": "String",
+    "default": "5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90",
+    "label": "Play time choices",
+    "hint": "Minutes, separated by commas; 0 is no limit, which keeps playing until you leave Nonstop Play. Up to 31 choices of up to 24 hours (1440 minutes) each.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "NonStopPlayLengthEnabled",
+      "equals": "on"
+    },
+    "editor": "PlayTimeList",
+    "editedBy": null,
+    "mod": "NonStopPlayLengthMod",
+    "entry": "NonStopPlayLengthEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "DisconnectedTunerEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "DisconnectedTunerEnabled"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Ask to Tune in Disconnected Mode",
+    "hint": "When playing in Disconnected mode, asks whether you want to tune before a song in a new tuning instead of always skipping the tuner. Answering \"Not now\", or leaving the tuner, isn't asked again for that tuning until the game restarts. Calibration is blocked in the tuner while disconnected.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "DisconnectedTunerMod",
+    "entry": "DisconnectedTunerEnabled",
+    "heading": "Tuning",
+    "entryTitle": "Ask to Tune in Disconnected Mode"
+  },
+  {
+    "key": "TuningLabelsEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "TuningLabelsEnabled"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Show Tuning Notes and Capo Fret",
+    "hint": "Shows a custom tuning's open-string notes (like \"D A D G B E\") instead of \"CUSTOM TUNING\", and the tuning with its capo fret (like \"E Standard | Capo 2\", or \"Capo 2nd Fret\" when there is no room for both) instead of \"Requires Capo\".",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "TuningLabelsMod",
+    "entry": "TuningLabelsEnabled",
+    "heading": "Tuning",
+    "entryTitle": "Show Tuning Notes and Capo Fret"
+  },
+  {
+    "key": "DetectionTweakerEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "DetectionTweakerEnabled"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Detection Tweaker",
+    "hint": "Scale in-song pitch tolerance, note timing hit window, and tuner cents tolerance. Leave off for stock detection.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "DetectionTweakerMod",
+    "entry": "DetectionTweakerEnabled",
+    "heading": "Practice",
+    "entryTitle": "Detection Tweaker"
+  },
+  {
+    "key": "PitchToleranceScale",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "PitchToleranceScale"
+    },
+    "type": "Int",
+    "default": "100",
+    "label": "Pitch Tolerance (%)",
+    "hint": "Scales in-song pitch tolerance (50% = stricter, 100% = stock, 200% = wider).",
+    "category": "Mod Settings",
+    "min": 50,
+    "max": 200,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "DetectionTweakerEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "DetectionTweakerMod",
+    "entry": "DetectionTweakerEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "TimingWindowScale",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "TimingWindowScale"
+    },
+    "type": "Int",
+    "default": "100",
+    "label": "Timing Hit Window (%)",
+    "hint": "Scales in-song early/late note timing hit window (50% = stricter, 100% = stock, 200% = wider).",
+    "category": "Mod Settings",
+    "min": 50,
+    "max": 200,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "DetectionTweakerEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "DetectionTweakerMod",
+    "entry": "DetectionTweakerEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "TunerToleranceScale",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "TunerToleranceScale"
+    },
+    "type": "Int",
+    "default": "100",
+    "label": "Tuner Tolerance (%)",
+    "hint": "Scales tuner in-tune cents tolerance (25% = stricter, 100% = stock, 200% = wider).",
+    "category": "Mod Settings",
+    "min": 25,
+    "max": 200,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "DetectionTweakerEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "DetectionTweakerMod",
+    "entry": "DetectionTweakerEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "BassDetectionThresholdEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "BassDetectionThresholdEnabled"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Raise Bass Detection Limit",
+    "hint": "The tuner and the calibration screen only recognise a bass by notes below A1 (MIDI note 33). A bass chart written an octave up, such as an A220 chart, is above that. This raises the limit. It does not change how notes are scored in a song.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "BassDetectionThresholdMod",
+    "entry": "BassDetectionThresholdEnabled",
+    "heading": "Practice",
+    "entryTitle": "Raise Bass Detection Limit"
+  },
+  {
+    "key": "BassDetectionThreshold",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "BassDetectionThreshold"
+    },
+    "type": "Int",
+    "default": "56",
+    "label": "Highest bass note (MIDI)",
+    "hint": "MIDI note number, one above the highest string you play on a bass. 33 is the game's own limit; 56 covers a four string bass written an octave up (its G string is note 55).",
+    "category": "Mod Settings",
+    "min": 33,
+    "max": 64,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "BassDetectionThresholdEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "BassDetectionThresholdMod",
+    "entry": "BassDetectionThresholdEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "BothPlayersDisconnectedEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "BothPlayersDisconnectedEnabled"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Both Players Disconnected",
+    "hint": "Allow Multiplayer with Disconnected selected on both profiles. Restart the game to apply.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "BothPlayersDisconnected",
+    "entry": "BothPlayersDisconnectedEnabled",
+    "heading": "Game & Window",
+    "entryTitle": "Both Players Disconnected"
+  },
+  {
+    "key": "PreventMidSongPause",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "PreventMidSongPause"
+    },
+    "type": "Bool",
+    "default": "on",
+    "label": "Prevent Pause Mid Song",
+    "hint": "Keeps a song playing when the game window loses focus, instead of pausing it.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "GameFixesMod",
+    "entry": "PreventMidSongPause",
+    "heading": "Game & Window",
+    "entryTitle": "Prevent Pause Mid Song"
+  },
+  {
+    "key": "MissedNoteDotsEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "MissedNoteDotsEnabled"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Missed Note Dots",
+    "hint": "Puts a white dot under the skyline at each note you miss, so you can see where in the song the misses were.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "MissedNoteDotsMod",
+    "entry": "MissedNoteDotsEnabled",
+    "heading": "On-Screen Info",
+    "entryTitle": "Missed Note Dots"
+  },
+  {
+    "key": "CustomSongBadge",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "CustomSongBadge"
+    },
+    "type": "Bool",
+    "default": "on",
+    "label": "Show a CDLC Badge on Custom Songs",
+    "hint": "Shows a \"CDLC\" badge on custom songs in Learn a Song, Nonstop Play and Tone Designer, the way RS1 songs show \"RS1\".\nA song counts as custom when its package was made with the custom song tools.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "CustomSongBadgeMod",
+    "entry": "CustomSongBadge",
+    "heading": "Songs & Profiles",
+    "entryTitle": "Show a CDLC Badge on Custom Songs"
+  },
+  {
+    "key": "GroupArtistSortByAlbum",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "GroupArtistSortByAlbum"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Group Songs by Album in ARTIST",
+    "hint": "Groups each artist's songs by album inside Learn a Song's ARTIST sort, with a heading per album instead of per letter.\nSongs in an album are listed by title.\nApplies the next time Learn a Song opens.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "SongAlbumGroupsMod",
+    "entry": "GroupArtistSortByAlbum",
+    "heading": "Songs & Profiles",
+    "entryTitle": "Group Songs by Album in ARTIST"
+  },
+  {
+    "key": "LiveHeadersEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "LiveHeadersEnabled"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Live Song Header Edits",
+    "hint": "A song header (.hsan) in the game's Data\\manifests folder overrides the installed one. With this on, changes to its text, such as a song's title, show in the song list without restarting the game, and deleting the file brings the installed text back.\nOnly the text of songs that are already installed can change. Turning this off stops watching the folder; titles already changed stay until the game restarts.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "LiveHeadersMod",
+    "entry": "LiveHeadersEnabled",
+    "heading": "Songs & Profiles",
+    "entryTitle": "Live Song Header Edits"
+  },
+  {
+    "key": "AddAuthorSort",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AddAuthorSort"
+    },
+    "type": "Bool",
+    "default": "on",
+    "label": "Group Custom Songs by Author in SOURCE",
+    "hint": "Groups custom songs by their package author inside the SOURCE sort, with a heading per author.\nThe name comes from each custom package's toolkit.version; official songs are grouped by source (RS:R DLC, RS:R, RS1 DLC, RS1).\nPackages are read as the game starts, so turning this on takes effect after restarting the game.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "SongSourceAuthorGroupsMod",
+    "entry": "AddAuthorSort",
+    "heading": "Songs & Profiles",
+    "entryTitle": "Group Custom Songs by Author in SOURCE"
+  },
+  {
+    "key": "FixClampedInputGain",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "FixClampedInputGain"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Fix Clamped Input Gain",
+    "hint": "Restore the default input gain at startup if calibration stored the maximum.\nKeeps the gain you chose with the in-game input gain override.",
+    "category": "Mod Settings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "InputGainMod",
+    "entry": "FixClampedInputGain",
+    "heading": "Audio",
+    "entryTitle": "Fix Clamped Input Gain"
+  },
+  {
+    "key": "SongDatesEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "SongDatesEnabled"
+    },
+    "type": "Bool",
+    "default": "on",
+    "label": "Release Dates for Songs",
+    "hint": "Gives songs a date for the song list's DATE ADDED sort when the game has none.\nOfficial DLC uses its US release date; any other song falls back to the date its file was last modified.\nSongs dated within the last few days stay at the top as NEW.\nDates the game already has (from Ubisoft's servers, or for disc songs) are never changed.\nSongs are dated as the game loads them, so turning this on takes effect after restarting the game.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "SongDatesMod",
+    "entry": "SongDatesEnabled",
+    "heading": "Songs & Profiles",
+    "entryTitle": "Release Dates for Songs"
+  },
+  {
+    "key": "SongDatesNewDays",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "SongDatesNewDays"
+    },
+    "type": "Int",
+    "default": "14",
+    "label": "Days a Song Shows as New",
+    "hint": "Songs dated within this many days show as NEW at the top of the DATE ADDED sort. 0 dates every song instead.",
+    "category": "Mod Settings",
+    "min": 0,
+    "max": 365,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "SongDatesEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "SongDatesMod",
+    "entry": "SongDatesEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MetronomeEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "MetronomeEnabled"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Metronome",
+    "hint": "Plays a click on every beat of the song, with a different sound on the first beat of each measure.\nToggle the clicks in game with the Metronome key; the top left corner shows whether they're on.\nTurning this on takes effect after restarting the game.\nUntested on the Learn & Play edition.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "MetronomeMod",
+    "entry": "MetronomeEnabled",
+    "heading": "Practice",
+    "entryTitle": "Metronome"
+  },
+  {
+    "key": "MetronomeAccentVolume",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "MetronomeAccentVolume"
+    },
+    "type": "Int",
+    "default": "100",
+    "label": "Metronome Accent Volume",
+    "hint": "Volume of the click on the first beat of each measure. 100 is the normal level; up to 300 for loud songs.",
+    "category": "Mod Settings",
+    "min": 0,
+    "max": 300,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "MetronomeEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "MetronomeMod",
+    "entry": "MetronomeEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MetronomeBeatVolume",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "MetronomeBeatVolume"
+    },
+    "type": "Int",
+    "default": "100",
+    "label": "Metronome Beat Volume",
+    "hint": "Volume of the click on every other beat. 100 is the normal level; up to 300 for loud songs.",
+    "category": "Mod Settings",
+    "min": 0,
+    "max": 300,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "MetronomeEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "MetronomeMod",
+    "entry": "MetronomeEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MetronomeAccentSound",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "MetronomeAccentSound"
+    },
+    "type": "String",
+    "default": "",
+    "label": "Metronome Accent Sound",
+    "hint": "Path to a WAV file. Leave empty for the built-in click.",
+    "category": "Mod Settings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "MetronomeEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "MetronomeMod",
+    "entry": "MetronomeEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MetronomeBeatSound",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "MetronomeBeatSound"
+    },
+    "type": "String",
+    "default": "",
+    "label": "Metronome Beat Sound",
+    "hint": "Path to a WAV file. Leave empty for the built-in click.",
+    "category": "Mod Settings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "MetronomeEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "MetronomeMod",
+    "entry": "MetronomeEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MetronomeOffsetMs",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "MetronomeOffsetMs"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Metronome Offset (ms)",
+    "hint": "Moves every click later (positive) or earlier (negative) if they don't line up with the song.",
+    "category": "Mod Settings",
+    "min": -500,
+    "max": 500,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "MetronomeEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "MetronomeMod",
+    "entry": "MetronomeEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MetronomeToggleKey",
+    "ini": {
+      "section": "Keybinds",
+      "name": "MetronomeToggleKey"
+    },
+    "type": "Key",
+    "default": "M",
+    "label": "Toggle Metronome",
+    "hint": "",
+    "category": "Keybinds",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "MetronomeMod",
+    "entry": "MetronomeEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "VolumeControlEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "VolumeControl"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Volume Control",
+    "hint": "Allows you to control how loud the game is using the in-game mixer without needing to open it.\nAlso includes a hidden \"Master Volume\" control.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": "Audio",
+    "entryTitle": "Volume Control"
+  },
+  {
+    "key": "VolumeControlInterval",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "VolumeControlInterval"
+    },
+    "type": "Int",
+    "default": "5",
+    "label": "Volume Control Interval",
+    "hint": "How many volume steps each key press adjusts the volume by.",
+    "category": "Mod Settings",
+    "min": 1,
+    "max": 100,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "VolumeControlEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MasterVolumeKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "MasterVolumeKey"
+    },
+    "type": "Key",
+    "default": "5",
+    "label": "Master Volume",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "SongVolumeKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "SongVolumeKey"
+    },
+    "type": "Key",
+    "default": "6",
+    "label": "Song Volume",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "Player1VolumeKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "Player1VolumeKey"
+    },
+    "type": "Key",
+    "default": "7",
+    "label": "Player 1 Volume",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "Player2VolumeKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "Player2VolumeKey"
+    },
+    "type": "Key",
+    "default": "8",
+    "label": "Player 2 Volume",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MicrophoneVolumeKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "MicrophoneVolumeKey"
+    },
+    "type": "Key",
+    "default": "9",
+    "label": "Microphone Volume",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "VoiceOverVolumeKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "VoiceOverVolumeKey"
+    },
+    "type": "Key",
+    "default": "0",
+    "label": "Voice-Over Volume",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "SFXVolumeKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "SFXVolumeKey"
+    },
+    "type": "Key",
+    "default": "S",
+    "label": "SFX Volume",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MasterVolumeDownKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "MasterVolumeDownKey"
+    },
+    "type": "Key",
+    "default": "",
+    "label": "Master Volume Down",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "SongVolumeDownKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "SongVolumeDownKey"
+    },
+    "type": "Key",
+    "default": "",
+    "label": "Song Volume Down",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "Player1VolumeDownKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "Player1VolumeDownKey"
+    },
+    "type": "Key",
+    "default": "",
+    "label": "Player 1 Volume Down",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "Player2VolumeDownKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "Player2VolumeDownKey"
+    },
+    "type": "Key",
+    "default": "",
+    "label": "Player 2 Volume Down",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MicrophoneVolumeDownKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "MicrophoneVolumeDownKey"
+    },
+    "type": "Key",
+    "default": "",
+    "label": "Microphone Volume Down",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "VoiceOverVolumeDownKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "VoiceOverVolumeDownKey"
+    },
+    "type": "Key",
+    "default": "",
+    "label": "Voice-Over Volume Down",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "SFXVolumeDownKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "SFXVolumeDownKey"
+    },
+    "type": "Key",
+    "default": "",
+    "label": "SFX Volume Down",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "DisplayMixerKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "DisplayMixerKey"
+    },
+    "type": "Key",
+    "default": "P",
+    "label": "Display Mixer",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MuteMasterKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "MuteMasterKey"
+    },
+    "type": "Key",
+    "default": "",
+    "label": "Mute / Unmute Master",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MuteSongKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "MuteSongKey"
+    },
+    "type": "Key",
+    "default": "",
+    "label": "Mute / Unmute Song",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MutePlayer1Key",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "MutePlayer1Key"
+    },
+    "type": "Key",
+    "default": "",
+    "label": "Mute / Unmute Player 1 (in song)",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MutePlayer2Key",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "MutePlayer2Key"
+    },
+    "type": "Key",
+    "default": "",
+    "label": "Mute / Unmute Player 2 (in song)",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MuteMicrophoneKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "MuteMicrophoneKey"
+    },
+    "type": "Key",
+    "default": "",
+    "label": "Mute / Unmute Microphone",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MuteVoiceOverKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "MuteVoiceOverKey"
+    },
+    "type": "Key",
+    "default": "",
+    "label": "Mute / Unmute Voice-Over",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MuteSFXKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "MuteSFXKey"
+    },
+    "type": "Key",
+    "default": "",
+    "label": "Mute / Unmute SFX",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "ChangedSelectedVolumeKey",
+    "ini": {
+      "section": "Audio Keybindings",
+      "name": "ChangedSelectedVolumeKey"
+    },
+    "type": "Key",
+    "default": "B",
+    "label": "Change Selected Volume",
+    "hint": "",
+    "category": "Audio Keybindings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "VolumeDisplayMod",
+    "entry": "VolumeControlEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "BypassTwoRTCMessageBox",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "BypassTwoRTCMessageBox"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Bypass Two Real Tone Cables Warning",
+    "hint": "Skips the warning Rocksmith shows when two Real Tone Cables are detected.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "TwoRTCBypassMod",
+    "entry": "BypassTwoRTCMessageBox",
+    "heading": "Game & Window",
+    "entryTitle": "Bypass Two Real Tone Cables Warning"
+  },
+  {
+    "key": "TwitchSettings",
+    "ini": {
+      "section": "Twitch",
+      "name": "Settings"
+    },
+    "type": "String",
+    "default": "",
+    "label": "Twitch Integration",
+    "hint": "Configure Twitch channel rewards and Crowd Control integration",
+    "category": "",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": "Twitch",
+    "editedBy": null,
+    "mod": "TwitchMod",
+    "entry": "TwitchSettings",
+    "heading": null,
+    "entryTitle": "Twitch Integration"
+  },
+  {
+    "key": "SongPreviews",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "SongPreviews"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Song Previews",
+    "hint": "Plays a short audio preview of a song while it is highlighted in the song list.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "SongPreviewsMod",
+    "entry": "SongPreviews",
+    "heading": "Audio",
+    "entryTitle": "Song Previews"
+  },
+  {
+    "key": "DisplayCurrentAccuracy",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "DisplayCurrentAccuracy"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Display Current Accuracy",
+    "hint": "Shows your current note-hit accuracy percentage on screen while playing.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "SongAccuracyMod",
+    "entry": "DisplayCurrentAccuracy",
+    "heading": "On-Screen Info",
+    "entryTitle": "Display Current Accuracy"
+  },
+  {
+    "key": "SongAccuracyP2Left",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "SongAccuracyP2Left"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Player 2 Accuracy on Left Side",
+    "hint": "Places Player 2's accuracy readout on the left side of the screen instead of the right.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "DisplayCurrentAccuracy",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "SongAccuracyMod",
+    "entry": "DisplayCurrentAccuracy",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "FpsCounterEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "FpsCounterEnabled"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Show FPS Counter",
+    "hint": "Shows frame rate and selected readouts in the chosen screen corner.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "FpsCounterMod",
+    "entry": "FpsCounterEnabled",
+    "heading": "On-Screen Info",
+    "entryTitle": "Show FPS Counter"
+  },
+  {
+    "key": "FpsCounterFrameTime",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "FpsCounterFrameTime"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "FPS Counter: frame time (ms)",
+    "hint": "Adds average frame time in milliseconds.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "FpsCounterEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "FpsCounterMod",
+    "entry": "FpsCounterEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "FpsCounterLongestFrame",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "FpsCounterLongestFrame"
+    },
+    "type": "Bool",
+    "default": "on",
+    "label": "FPS Counter: longest frame (ms)",
+    "hint": "Adds the longest frame of the last second in milliseconds.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "FpsCounterEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "FpsCounterMod",
+    "entry": "FpsCounterEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "FpsCounterBootTime",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "FpsCounterBootTime"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "FPS Counter: boot time (s)",
+    "hint": "Adds the seconds from launch until the main menu.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "FpsCounterEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "FpsCounterMod",
+    "entry": "FpsCounterEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "FpsCounterUptime",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "FpsCounterUptime"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "FPS Counter: time since launch (s)",
+    "hint": "Adds live seconds since the game process started.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "FpsCounterEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "FpsCounterMod",
+    "entry": "FpsCounterEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "FpsCounterCorner",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "FpsCounterCorner"
+    },
+    "type": "Enum",
+    "default": "top left",
+    "label": "FPS Counter: corner",
+    "hint": "Screen corner for the FPS counter and time readouts.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [
+      "top left",
+      "top right",
+      "bottom left",
+      "bottom right"
+    ],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "FpsCounterMod",
+    "entry": "FpsCounterCorner",
+    "heading": "On-Screen Info",
+    "entryTitle": "FPS Counter: corner"
+  },
+  {
+    "key": "ShowSongTimerEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "ShowSongTimer"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Show Song Timer",
+    "hint": "Experimental.\nIntent is to show a box with your timestamp position through the song.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "ShowSongTimerMod",
+    "entry": "ShowSongTimerEnabled",
+    "heading": "On-Screen Info",
+    "entryTitle": "Show Song Timer"
+  },
+  {
+    "key": "ShowSongTimerWhen",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "ShowSongTimerWhen"
+    },
+    "type": "Enum",
+    "default": "manual",
+    "label": "Show Song Timer Mode",
+    "hint": "When to show the song timer: always, only in a song, or toggled by a hotkey.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [
+      "manual",
+      "automatic"
+    ],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "ShowSongTimerEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "ShowSongTimerMod",
+    "entry": "ShowSongTimerEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "ShowSongTimerKey",
+    "ini": {
+      "section": "Keybinds",
+      "name": "ShowSongTimerKey"
+    },
+    "type": "Key",
+    "default": "I",
+    "label": "Show Song Timer",
+    "hint": "",
+    "category": "Keybinds",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "ShowSongTimerMod",
+    "entry": "ShowSongTimerEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "ShowCurrentNoteOnScreen",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "ShowCurrentNoteOnScreen"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Show Current Note",
+    "hint": "Shows the note you are currently playing on screen.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "ShowCurrentNoteMod",
+    "entry": "ShowCurrentNoteOnScreen",
+    "heading": "On-Screen Info",
+    "entryTitle": "Show Current Note"
+  },
+  {
+    "key": "OnScreenFont",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "OnScreenFont"
+    },
+    "type": "String",
+    "default": "Arial",
+    "label": "On-Screen Font",
+    "hint": "If RSMods needs to show text in game, what font should we use?",
+    "category": "Mod Settings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": "SystemFonts",
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "ShowCurrentNoteMod",
+    "entry": "OnScreenFont",
+    "heading": "On-Screen Info",
+    "entryTitle": "On-Screen Text"
+  },
+  {
+    "key": "OnScreenFontSize",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "OnScreenFontSize"
+    },
+    "type": "Int",
+    "default": "24",
+    "label": "On-Screen Font Size",
+    "hint": "Size of the on-screen text RSMods draws in game.",
+    "category": "Mod Settings",
+    "min": 8,
+    "max": 80,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "ShowCurrentNoteMod",
+    "entry": "OnScreenFont",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "ScreenShotScores",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "ScreenShotScores"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Screenshot Scores",
+    "hint": "We will automatically take a Steam screenshot whenever you finish a song.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "ScreenShotScoresMod",
+    "entry": "ScreenShotScores",
+    "heading": "Songs & Profiles",
+    "entryTitle": "Screenshot Scores"
+  },
+  {
+    "key": "LinearRiffRepeater",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "LinearRiffRepeater"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Linear Riff Repeater",
+    "hint": "Raises the Riff Repeater speed by a fixed amount each pass instead of scaling it.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "RiffRepeaterMod",
+    "entry": "LinearRiffRepeater",
+    "heading": "Practice",
+    "entryTitle": "Linear Riff Repeater"
+  },
+  {
+    "key": "AllowRewind",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AllowRewind"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Allow Rewind",
+    "hint": "Enables rewinding the current song with the Rewind keybind.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "RiffRepeaterMod",
+    "entry": "AllowRewind",
+    "heading": "Practice",
+    "entryTitle": "Allow Rewind"
+  },
+  {
+    "key": "RewindBy",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "RewindBy"
+    },
+    "type": "Int",
+    "default": "5000",
+    "label": "Rewind By (seconds)",
+    "hint": "How many seconds the Rewind key jumps back.",
+    "category": "Mod Settings",
+    "min": 0,
+    "max": 90000,
+    "scale": 0.001,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AllowRewind",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "RiffRepeaterMod",
+    "entry": "AllowRewind",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "RewindLeadup",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "RewindLeadup"
+    },
+    "type": "Int",
+    "default": "2000",
+    "label": "Rewind Leadup (seconds)",
+    "hint": "Extra seconds replayed before the rewind point so you can prepare.",
+    "category": "Mod Settings",
+    "min": 0,
+    "max": 90000,
+    "scale": 0.001,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AllowRewind",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "RiffRepeaterMod",
+    "entry": "AllowRewind",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "AllowLooping",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AllowLooping"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Allow Looping",
+    "hint": "Enables setting loop start and end points with keybinds.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "RiffRepeaterMod",
+    "entry": "AllowLooping",
+    "heading": "Practice",
+    "entryTitle": "Allow Looping"
+  },
+  {
+    "key": "LoopingLeadUp",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "LoopingLeadUp"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Looping Leadup (seconds)",
+    "hint": "Extra seconds replayed before the loop start so you can prepare.",
+    "category": "Mod Settings",
+    "min": 0,
+    "max": 5000,
+    "scale": 0.001,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AllowLooping",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "RiffRepeaterMod",
+    "entry": "AllowLooping",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "LoopingAlternateMute",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "LoopingAlternateMute"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Mute Every Other Loop",
+    "hint": "Mutes the song on every other pass of the loop, so you can hear yourself play without it.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AllowLooping",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "RiffRepeaterMod",
+    "entry": "AllowLooping",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "RRSpeedAboveOneHundred",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "RRSpeedAboveOneHundred"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Riff Repeater Speed Above 100%",
+    "hint": "Allow you to play a song faster than 100% speed in Riff Repeater.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "RiffRepeaterMod",
+    "entry": "RRSpeedAboveOneHundred",
+    "heading": "Practice",
+    "entryTitle": "Riff Repeater Speed Above 100%"
+  },
+  {
+    "key": "RiffRepeaterScoreAttackSpeedIntegrity",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "ScoreAttackSpeedIntegrity"
+    },
+    "type": "Bool",
+    "default": "on",
+    "label": "Score Attack Speed Integrity",
+    "hint": "Score Attack runs where you changed the song speed don't save a high score or post to the leaderboard. Learn a Song mastery is not saved after a speed change. Badges and some stats may still update.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "RiffRepeaterMod",
+    "entry": "RRSpeedAboveOneHundred",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "RRSpeedInterval",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "RRSpeedInterval"
+    },
+    "type": "Int",
+    "default": "2",
+    "label": "RR Speed Interval",
+    "hint": "Note this interval is what the internal value is set to.\nFor the most control, set the interval to 2.",
+    "category": "Mod Settings",
+    "min": -50,
+    "max": 50,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "RRSpeedAboveOneHundred",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "RiffRepeaterMod",
+    "entry": "RRSpeedAboveOneHundred",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MidiSongSpeed",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "MidiSongSpeed"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "MIDI Song Speed Control",
+    "hint": "Sets the song speed from an expression pedal or knob on your MIDI Input Device, in the Auto Tune For Song settings.\nThe speed is twice the value it sends, so 50 is 100%. Any control change message on MIDI channel 1 changes the speed.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "RRSpeedAboveOneHundred",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "RiffRepeaterMod",
+    "entry": "RRSpeedAboveOneHundred",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "RRSpeedKey",
+    "ini": {
+      "section": "Keybinds",
+      "name": "RRSpeedKey"
+    },
+    "type": "Key",
+    "default": "R",
+    "label": "RR Speed Change",
+    "hint": "",
+    "category": "Keybinds",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "RiffRepeaterMod",
+    "entry": "RRSpeedAboveOneHundred",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "LoopStartKey",
+    "ini": {
+      "section": "Keybinds",
+      "name": "LoopStartKey"
+    },
+    "type": "Key",
+    "default": "Y",
+    "label": "Start Loop",
+    "hint": "",
+    "category": "Keybinds",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "RiffRepeaterMod",
+    "entry": "AllowLooping",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "LoopEndKey",
+    "ini": {
+      "section": "Keybinds",
+      "name": "LoopEndKey"
+    },
+    "type": "Key",
+    "default": "U",
+    "label": "End Loop",
+    "hint": "",
+    "category": "Keybinds",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "RiffRepeaterMod",
+    "entry": "AllowLooping",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "RewindKey",
+    "ini": {
+      "section": "Keybinds",
+      "name": "RewindKey"
+    },
+    "type": "Key",
+    "default": "Z",
+    "label": "Rewind Song",
+    "hint": "",
+    "category": "Keybinds",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "RiffRepeaterMod",
+    "entry": "AllowRewind",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "SettingsMenuEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "SettingsMenuEnabled"
+    },
+    "type": "Bool",
+    "default": "on",
+    "label": "In-Game Settings Window",
+    "hint": "Press the key below in game to change mod settings without leaving Rocksmith.\nChanges made there apply right away and are saved like changes made here.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "SettingsMenuMod",
+    "entry": "SettingsMenuEnabled",
+    "heading": "Game & Window",
+    "entryTitle": "In-Game Settings Window"
+  },
+  {
+    "key": "DetectedHost",
+    "ini": {
+      "section": "Platform",
+      "name": "DetectedHost"
+    },
+    "type": "String",
+    "default": "",
+    "label": "Detected Host",
+    "hint": "Detected by RSMods at startup; for support only.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "SettingsMenuMod",
+    "entry": "DetectedHost",
+    "heading": "Game & Window",
+    "entryTitle": "Detected Host"
+  },
+  {
+    "key": "HostOverride",
+    "ini": {
+      "section": "Platform",
+      "name": "HostOverride"
+    },
+    "type": "Enum",
+    "default": "auto",
+    "label": "Host Override",
+    "hint": "Leave on auto. Set to wine if RSMods misdetects Wine, Proton or CrossOver.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [
+      "auto",
+      "windows",
+      "wine"
+    ],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "SettingsMenuMod",
+    "entry": "HostOverride",
+    "heading": "Game & Window",
+    "entryTitle": "Host Override"
+  },
+  {
+    "key": "ToggleSettingsMenuKey",
+    "ini": {
+      "section": "Keybinds",
+      "name": "ToggleSettingsMenuKey"
+    },
+    "type": "Key",
+    "default": "VK_F9",
+    "label": "Show In-Game Settings",
+    "hint": "",
+    "category": "Keybinds",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "SettingsMenuMod",
+    "entry": "SettingsMenuEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "ReloadSettingsKey",
+    "ini": {
+      "section": "Keybinds",
+      "name": "ReloadSettingsKey"
+    },
+    "type": "Key",
+    "default": "",
+    "label": "Reload Settings (Ctrl + key)",
+    "hint": "",
+    "category": "Keybinds",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "SettingsMenuMod",
+    "entry": "SettingsMenuEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "RemoveSkylineEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "Skyline"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Remove Skyline",
+    "hint": "Removes the purple and orange bars from the top of the display in LAS.\nUse in conjunction with No Loft for a cleaner UI.\nOptions for always off, only off when in a song, or only when toggled by key press.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "RemoveSkylineMod",
+    "entry": "RemoveSkylineEnabled",
+    "heading": "Highway & Scenery",
+    "entryTitle": "Remove Skyline"
+  },
+  {
+    "key": "ToggleSkylineWhen",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "ToggleSkylineWhen"
+    },
+    "type": "Enum",
+    "default": "song",
+    "label": "Remove Skyline Mode",
+    "hint": "Turn the skyline (purple and orange DD level bars) off as soon as the game starts up, or only when in a song.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [
+      "song",
+      "startup"
+    ],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "RemoveSkylineEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "RemoveSkylineMod",
+    "entry": "RemoveSkylineEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "RemoveLyrics",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "Lyrics"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Remove Lyrics",
+    "hint": "Disables the display of song lyrics while in Learn-A-Song mode.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "RemoveLyricsMod",
+    "entry": "RemoveLyrics",
+    "heading": "Highway & Scenery",
+    "entryTitle": "Remove Lyrics"
+  },
+  {
+    "key": "RemoveLyricsWhen",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "RemoveLyricsWhen"
+    },
+    "type": "Enum",
+    "default": "manual",
+    "label": "Remove Lyrics Mode",
+    "hint": "How or when do you want the lyric display disabled: always, or toggled by a hotkey only?",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [
+      "manual",
+      "startup"
+    ],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "RemoveLyrics",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "RemoveLyricsMod",
+    "entry": "RemoveLyrics",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "RemoveLyricsKey",
+    "ini": {
+      "section": "Keybinds",
+      "name": "RemoveLyricsKey"
+    },
+    "type": "Key",
+    "default": "L",
+    "label": "Remove Lyrics",
+    "hint": "",
+    "category": "Keybinds",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "RemoveLyricsMod",
+    "entry": "RemoveLyrics",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "RemoveLaneMarkersEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "LaneMarkers"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Remove Lane Markers",
+    "hint": "Removes the additional lane marker lines seen in the display.\nWhen used with No Loft, provides a cleaner Luma Key.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "RemoveLaneMarkersMod",
+    "entry": "RemoveLaneMarkersEnabled",
+    "heading": "Highway & Scenery",
+    "entryTitle": "Remove Lane Markers"
+  },
+  {
+    "key": "RemoveInlaysEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "Inlays"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Remove Inlays",
+    "hint": "Disables the guitar neck inlay display entirely.\nNote: this only works with the standard dot inlays.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "RemoveInlaysMod",
+    "entry": "RemoveInlaysEnabled",
+    "heading": "Highway & Scenery",
+    "entryTitle": "Remove Inlays"
+  },
+  {
+    "key": "RemoveHeadstockEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "Headstock"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Remove Headstock",
+    "hint": "Stops the headstock of the guitar being drawn.\n\"Headless\" guitar mode. Just cleans up some more of the UI.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "RemoveHeadstockMod",
+    "entry": "RemoveHeadstockEnabled",
+    "heading": "Highway & Scenery",
+    "entryTitle": "Remove Headstock"
+  },
+  {
+    "key": "RemoveHeadstockWhen",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "RemoveHeadstockWhen"
+    },
+    "type": "Enum",
+    "default": "song",
+    "label": "Remove Headstock Mode",
+    "hint": "When to hide the headstock: always, only in a song, or toggled by a hotkey.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [
+      "song",
+      "startup"
+    ],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "RemoveHeadstockEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "RemoveHeadstockMod",
+    "entry": "RemoveHeadstockEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "RemoveFingerprints",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "RemoveFingerprints"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Remove Fingerprints",
+    "hint": "Removes the fingerprint smudges drawn on the guitar neck.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "RemoveFingerprintsMod",
+    "entry": "RemoveFingerprints",
+    "heading": "Highway & Scenery",
+    "entryTitle": "Remove Fingerprints"
+  },
+  {
+    "key": "RainbowNotesEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "RainbowNotes"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Rainbow Notes",
+    "hint": "Experimental.\nHow Pro are you? This makes all the notes constantly cycle through colors.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "RainbowNotesMod",
+    "entry": "RainbowNotesEnabled",
+    "heading": "Colors",
+    "entryTitle": "Rainbow Notes"
+  },
+  {
+    "key": "RainbowNotesKey",
+    "ini": {
+      "section": "Keybinds",
+      "name": "RainbowNotesKey"
+    },
+    "type": "Key",
+    "default": "N",
+    "label": "Rainbow Notes",
+    "hint": "",
+    "category": "Keybinds",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "RainbowNotesMod",
+    "entry": "RainbowNotesEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "UseCustomNSPTimer",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "UseCustomNSPTimer"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Use Custom Non-Stop Play Timer",
+    "hint": "Use a custom time limit for Non-Stop Play mode instead of the default.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "NonStopPlayTimerMod",
+    "entry": "UseCustomNSPTimer",
+    "heading": "Practice",
+    "entryTitle": "Use Custom Non-Stop Play Timer"
+  },
+  {
+    "key": "CustomNSPTimeLimit",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "CustomNSPTimeLimit"
+    },
+    "type": "Int",
+    "default": "10000",
+    "label": "NSP Time Limit (seconds)",
+    "hint": "Non-Stop Play time limit, in seconds.",
+    "category": "Mod Settings",
+    "min": 2000,
+    "max": 60000,
+    "scale": 0.001,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "UseCustomNSPTimer",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "NonStopPlayTimerMod",
+    "entry": "UseCustomNSPTimer",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "AutoTuneForSong",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AutoTuneForSong"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Auto Tune For Song",
+    "hint": "If you have a drop tuning pedal with a MIDI port, we will attempt to automatically tune.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSong",
+    "heading": "Tuning",
+    "entryTitle": "Auto Tune For Song"
+  },
+  {
+    "key": "AutoTuneForSongDevice",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AutoTuneForSongDevice"
+    },
+    "type": "String",
+    "default": "",
+    "label": "Auto Tune MIDI Output Device",
+    "hint": "Select the MIDI device that goes to your drop tuning pedal.\nWe will send a signal to the pedal to try to automatically tune it.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": "MidiOutDevices",
+    "visibleWhen": {
+      "key": "AutoTuneForSong",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSong",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MidiInDevice",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "MidiInDevice"
+    },
+    "type": "String",
+    "default": "",
+    "label": "MIDI Input Device",
+    "hint": "MIDI input device to listen to for tuning changes.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": "MidiInDevices",
+    "visibleWhen": {
+      "key": "AutoTuneForSong",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSong",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "AutoTuneForSongWhen",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AutoTuneForSongWhen"
+    },
+    "type": "Enum",
+    "default": "manual",
+    "label": "Auto Tune When",
+    "hint": "Whether to auto-tune manually or automatically via the in-game tuner.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [
+      "manual",
+      "tuner"
+    ],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AutoTuneForSong",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSong",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "TuningPedal",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "TuningPedal"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Tuning Pedal",
+    "hint": "Which drop-tuning pedal you are using.",
+    "category": "Mod Settings",
+    "min": 0,
+    "max": 5,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AutoTuneForSong",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "valueLabels": [
+      {
+        "value": 0,
+        "label": "None"
+      },
+      {
+        "value": 1,
+        "label": "Digitech Whammy DT"
+      },
+      {
+        "value": 2,
+        "label": "Digitech Whammy Bass"
+      },
+      {
+        "value": 5,
+        "label": "Digitech Whammy 4"
+      },
+      {
+        "value": 3,
+        "label": "Digitech Whammy 5"
+      },
+      {
+        "value": 4,
+        "label": "Software Pedal"
+      }
+    ],
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSong",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "TuningOffset",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "TuningOffset"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Tuning Offset",
+    "hint": "What tuning is your guitar / bass set to?\nWe can adjust how we auto tune based on what you specify here.\nThis value can be changed in game by setting the \"Change Tuning Offset\" keybind.\nPress the keybind to go down in tuning; hold Shift (or Control) while pressing it to go up.",
+    "category": "Mod Settings",
+    "min": -3,
+    "max": 12,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AutoTuneForSong",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "valueLabels": [
+      {
+        "value": -3,
+        "label": "G Standard / Drop F (Up)"
+      },
+      {
+        "value": -2,
+        "label": "F# Standard / Drop E (Up)"
+      },
+      {
+        "value": -1,
+        "label": "F Standard / Drop Eb (Up)"
+      },
+      {
+        "value": 0,
+        "label": "E Standard / Drop D"
+      },
+      {
+        "value": 1,
+        "label": "Eb Standard / Drop C#"
+      },
+      {
+        "value": 2,
+        "label": "D Standard / Drop C"
+      },
+      {
+        "value": 3,
+        "label": "C# Standard / Drop B"
+      },
+      {
+        "value": 4,
+        "label": "C Standard / Drop A#"
+      },
+      {
+        "value": 5,
+        "label": "B Standard / Drop A"
+      },
+      {
+        "value": 6,
+        "label": "A# Standard / Drop G#"
+      },
+      {
+        "value": 7,
+        "label": "A Standard / Drop G"
+      },
+      {
+        "value": 8,
+        "label": "G# Standard / Drop F#"
+      },
+      {
+        "value": 9,
+        "label": "G Standard / Drop F (Down)"
+      },
+      {
+        "value": 10,
+        "label": "F# Standard / Drop E (Down)"
+      },
+      {
+        "value": 11,
+        "label": "F Standard / Drop Eb (Down)"
+      },
+      {
+        "value": 12,
+        "label": "E Standard / Drop D (Down)"
+      }
+    ],
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSong",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "ChordsMode",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "ChordsMode"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Chords Mode",
+    "hint": "Only for the Whammy 5 and the Whammy Bass: are you using the pedal in Chords Mode or Classic Mode?\nClassic Mode = unchecked, Chords Mode = checked.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AutoTuneForSong",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSong",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "AutoTuneForSoftwareSemitoneSettings",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AutoTuneForSoftwareSemitoneSettings"
+    },
+    "type": "String",
+    "default": "",
+    "label": "Software Semitone Settings",
+    "hint": "How the Software Pedal sends drop-tuning changes: \"value at song end, PC or CC, channel from 0[, controller]\".",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AutoTuneForSong",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "SoftwarePedal",
+    "mod": "MidiMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "AutoTuneForSoftwareSemitoneTriggers",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AutoTuneForSoftwareSemitoneTriggers"
+    },
+    "type": "String",
+    "default": "",
+    "label": "Software Semitone Triggers",
+    "hint": "The value the Software Pedal sends for each pitch shift: \"shift value\" pairs, e.g. \"-2 30, -1 40\".",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AutoTuneForSong",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "SoftwarePedal",
+    "mod": "MidiMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "AutoTuneForSoftwareTrueTuningSettings",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AutoTuneForSoftwareTrueTuningSettings"
+    },
+    "type": "String",
+    "default": "",
+    "label": "Software True Tuning Settings",
+    "hint": "How the Software Pedal sends true-tuning changes: \"value at song end, PC or CC, channel from 0[, controller]\".",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AutoTuneForSong",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "SoftwarePedal",
+    "mod": "MidiMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "AutoTuneForSoftwareTrueTuningTriggers",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AutoTuneForSoftwareTrueTuningTriggers"
+    },
+    "type": "String",
+    "default": "",
+    "label": "Software True Tuning Triggers",
+    "hint": "The value the Software Pedal sends for each song A pitch in whole Hz: \"hz value\" pairs, e.g. \"432 20\".",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AutoTuneForSong",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "SoftwarePedal",
+    "mod": "MidiMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MidiCustomEditor",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "MidiCustomEditor"
+    },
+    "type": "String",
+    "default": "",
+    "label": "MIDI Setup",
+    "hint": "Open the custom MIDI and pedal setup editor",
+    "category": "",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": "Midi",
+    "editedBy": null,
+    "mod": "MidiMod",
+    "entry": "MidiCustomEditor",
+    "heading": null,
+    "entryTitle": "MIDI Setup"
+  },
+  {
+    "key": "TuningOffsetKey",
+    "ini": {
+      "section": "Keybinds",
+      "name": "TuningOffsetKey"
+    },
+    "type": "Key",
+    "default": "O",
+    "label": "Change Tuning Offset",
+    "hint": "",
+    "category": "Keybinds",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSong",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "ManualMidiAutoTuneKey",
+    "ini": {
+      "section": "Keybinds",
+      "name": "ManualMidiAutoTuneKey"
+    },
+    "type": "Key",
+    "default": "",
+    "label": "Tune MIDI Pedal",
+    "hint": "",
+    "category": "Keybinds",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSong",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "AutoTuneForSongP2",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AutoTuneForSongP2"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Auto Tune For Song (Player 2)",
+    "hint": "Auto-tune Player 2 in local multiplayer.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSongP2",
+    "heading": "Tuning",
+    "entryTitle": "Auto Tune For Song (Player 2)"
+  },
+  {
+    "key": "AutoTuneForSongDeviceP2",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AutoTuneForSongDeviceP2"
+    },
+    "type": "String",
+    "default": "",
+    "label": "Auto Tune MIDI Output Device (Player 2)",
+    "hint": "Select the MIDI device that goes to your drop tuning pedal.\nWe will send a signal to the pedal to try to automatically tune it.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": "MidiOutDevices",
+    "visibleWhen": {
+      "key": "AutoTuneForSongP2",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSongP2",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MidiInDeviceP2",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "MidiInDeviceP2"
+    },
+    "type": "String",
+    "default": "",
+    "label": "MIDI Input Device (Player 2)",
+    "hint": "MIDI input device to listen to for tuning changes.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": "MidiInDevices",
+    "visibleWhen": {
+      "key": "AutoTuneForSongP2",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSongP2",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "AutoTuneForSongWhenP2",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AutoTuneForSongWhenP2"
+    },
+    "type": "Enum",
+    "default": "manual",
+    "label": "Auto Tune When (Player 2)",
+    "hint": "Whether to auto-tune manually or automatically via the in-game tuner.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [
+      "manual",
+      "tuner"
+    ],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AutoTuneForSongP2",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSongP2",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "TuningPedalP2",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "TuningPedalP2"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Tuning Pedal (Player 2)",
+    "hint": "Which drop-tuning pedal you are using.",
+    "category": "Mod Settings",
+    "min": 0,
+    "max": 5,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AutoTuneForSongP2",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "valueLabels": [
+      {
+        "value": 0,
+        "label": "None"
+      },
+      {
+        "value": 1,
+        "label": "Digitech Whammy DT"
+      },
+      {
+        "value": 2,
+        "label": "Digitech Whammy Bass"
+      },
+      {
+        "value": 5,
+        "label": "Digitech Whammy 4"
+      },
+      {
+        "value": 3,
+        "label": "Digitech Whammy 5"
+      },
+      {
+        "value": 4,
+        "label": "Software Pedal"
+      }
+    ],
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSongP2",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "TuningOffsetP2",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "TuningOffsetP2"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Tuning Offset (Player 2)",
+    "hint": "What tuning is your guitar / bass set to?\nWe can adjust how we auto tune based on what you specify here.\nThis value can be changed in game by setting the \"Change Tuning Offset\" keybind.\nPress the keybind to go down in tuning; hold Shift (or Control) while pressing it to go up.",
+    "category": "Mod Settings",
+    "min": -3,
+    "max": 12,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AutoTuneForSongP2",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "valueLabels": [
+      {
+        "value": -3,
+        "label": "G Standard / Drop F (Up)"
+      },
+      {
+        "value": -2,
+        "label": "F# Standard / Drop E (Up)"
+      },
+      {
+        "value": -1,
+        "label": "F Standard / Drop Eb (Up)"
+      },
+      {
+        "value": 0,
+        "label": "E Standard / Drop D"
+      },
+      {
+        "value": 1,
+        "label": "Eb Standard / Drop C#"
+      },
+      {
+        "value": 2,
+        "label": "D Standard / Drop C"
+      },
+      {
+        "value": 3,
+        "label": "C# Standard / Drop B"
+      },
+      {
+        "value": 4,
+        "label": "C Standard / Drop A#"
+      },
+      {
+        "value": 5,
+        "label": "B Standard / Drop A"
+      },
+      {
+        "value": 6,
+        "label": "A# Standard / Drop G#"
+      },
+      {
+        "value": 7,
+        "label": "A Standard / Drop G"
+      },
+      {
+        "value": 8,
+        "label": "G# Standard / Drop F#"
+      },
+      {
+        "value": 9,
+        "label": "G Standard / Drop F (Down)"
+      },
+      {
+        "value": 10,
+        "label": "F# Standard / Drop E (Down)"
+      },
+      {
+        "value": 11,
+        "label": "F Standard / Drop Eb (Down)"
+      },
+      {
+        "value": 12,
+        "label": "E Standard / Drop D (Down)"
+      }
+    ],
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSongP2",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "ChordsModeP2",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "ChordsModeP2"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Chords Mode (Player 2)",
+    "hint": "Only for the Whammy 5 and the Whammy Bass: are you using the pedal in Chords Mode or Classic Mode?\nClassic Mode = unchecked, Chords Mode = checked.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AutoTuneForSongP2",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSongP2",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "AutoTuneForSoftwareSemitoneSettingsP2",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AutoTuneForSoftwareSemitoneSettingsP2"
+    },
+    "type": "String",
+    "default": "",
+    "label": "Software Semitone Settings (Player 2)",
+    "hint": "How the Software Pedal sends drop-tuning changes: \"value at song end, PC or CC, channel from 0[, controller]\".",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AutoTuneForSongP2",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "SoftwarePedal",
+    "mod": "MidiMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "AutoTuneForSoftwareSemitoneTriggersP2",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AutoTuneForSoftwareSemitoneTriggersP2"
+    },
+    "type": "String",
+    "default": "",
+    "label": "Software Semitone Triggers (Player 2)",
+    "hint": "The value the Software Pedal sends for each pitch shift: \"shift value\" pairs, e.g. \"-2 30, -1 40\".",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AutoTuneForSongP2",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "SoftwarePedal",
+    "mod": "MidiMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "AutoTuneForSoftwareTrueTuningSettingsP2",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AutoTuneForSoftwareTrueTuningSettingsP2"
+    },
+    "type": "String",
+    "default": "",
+    "label": "Software True Tuning Settings (Player 2)",
+    "hint": "How the Software Pedal sends true-tuning changes: \"value at song end, PC or CC, channel from 0[, controller]\".",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AutoTuneForSongP2",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "SoftwarePedal",
+    "mod": "MidiMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "AutoTuneForSoftwareTrueTuningTriggersP2",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AutoTuneForSoftwareTrueTuningTriggersP2"
+    },
+    "type": "String",
+    "default": "",
+    "label": "Software True Tuning Triggers (Player 2)",
+    "hint": "The value the Software Pedal sends for each song A pitch in whole Hz: \"hz value\" pairs, e.g. \"432 20\".",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AutoTuneForSongP2",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "SoftwarePedal",
+    "mod": "MidiMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MidiCustomEditorP2",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "MidiCustomEditorP2"
+    },
+    "type": "String",
+    "default": "",
+    "label": "MIDI Setup (Player 2)",
+    "hint": "Open the custom MIDI and pedal setup editor",
+    "category": "",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": "MidiP2",
+    "editedBy": null,
+    "mod": "MidiMod",
+    "entry": "MidiCustomEditorP2",
+    "heading": null,
+    "entryTitle": "MIDI Setup (Player 2)"
+  },
+  {
+    "key": "TuningOffsetKeyP2",
+    "ini": {
+      "section": "Keybinds",
+      "name": "TuningOffsetKeyP2"
+    },
+    "type": "Key",
+    "default": "",
+    "label": "Change Tuning Offset (Player 2)",
+    "hint": "",
+    "category": "Keybinds",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSongP2",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "ManualMidiAutoTuneKeyP2",
+    "ini": {
+      "section": "Keybinds",
+      "name": "ManualMidiAutoTuneKeyP2"
+    },
+    "type": "Key",
+    "default": "",
+    "label": "Tune MIDI Pedal (Player 2)",
+    "hint": "",
+    "category": "Keybinds",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSongP2",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "MidiChannelP2",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "MidiChannelP2"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Hardware MIDI Channel (Player 2)",
+    "hint": "From 0 to 15. Set the hardware pedal to receive on this channel. Software pedals use their mapping channels.",
+    "category": "Mod Settings",
+    "min": 0,
+    "max": 15,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AutoTuneForSongP2",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSongP2",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "AutoTuneSkipDropTuner",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AutoTuneSkipDropTuner"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Skip Tuner for Standard & Drop",
+    "hint": "Skips the pre-song tuner when moving between standard or drop tunings (including the first song after launch). Useful with a D-Tuna or Tone Vise.\nRequires \"Auto Tune When\" to be set to Tuner.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AutoTuneForSong",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "MidiMod",
+    "entry": "AutoTuneForSong",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "OverrideInputVolumeEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "OverrideInputVolumeEnabled"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Override Microphone Volume",
+    "hint": "Override the microphone input volume used by Rocksmith.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "MicrophoneVolumeOverrideMod",
+    "entry": "OverrideInputVolumeEnabled",
+    "heading": "Audio",
+    "entryTitle": "Override Microphone Volume"
+  },
+  {
+    "key": "OverrideInputVolumeDevice",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "OverrideInputVolumeDevice"
+    },
+    "type": "String",
+    "default": "",
+    "label": "Microphone Device",
+    "hint": "The microphone device whose volume will be overridden.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": "microphones",
+    "visibleWhen": {
+      "key": "OverrideInputVolumeEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "MicrophoneVolumeOverrideMod",
+    "entry": "OverrideInputVolumeEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "OverrideInputVolume",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "OverrideInputVolume"
+    },
+    "type": "Int",
+    "default": "17",
+    "label": "Microphone Volume",
+    "hint": "Target microphone volume, from 0 to 100.",
+    "category": "Mod Settings",
+    "min": 0,
+    "max": 100,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "OverrideInputVolumeEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "MicrophoneVolumeOverrideMod",
+    "entry": "OverrideInputVolumeEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "ToggleLoftEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "ToggleLoft"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Toggle Loft",
+    "hint": "Disables the game background, amps and noise-reactive speaker rings.\nBest used with Venue Mode off (setting in game).\nUsed by a lot of Rocksmith streamers to make it easy to Luma Key out the game background.\nThe player just sees an all-black background when this is enabled.\nOptions for turning the loft off only when in a song, when the game first starts up, or on a key press.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "LoftMod",
+    "entry": "ToggleLoftEnabled",
+    "heading": "Highway & Scenery",
+    "entryTitle": "Toggle Loft"
+  },
+  {
+    "key": "ToggleLoftWhen",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "ToggleLoftWhen"
+    },
+    "type": "Enum",
+    "default": "manual",
+    "label": "Toggle Loft Mode",
+    "hint": "Turn the loft off via hotkey, as soon as the game starts up, or only when in a song.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [
+      "manual",
+      "song",
+      "startup"
+    ],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "ToggleLoftEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "LoftMod",
+    "entry": "ToggleLoftEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "ToggleLoftKey",
+    "ini": {
+      "section": "Keybinds",
+      "name": "ToggleLoftKey"
+    },
+    "type": "Key",
+    "default": "T",
+    "label": "Toggle Loft",
+    "hint": "",
+    "category": "Keybinds",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "LoftMod",
+    "entry": "ToggleLoftEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "SecondaryMonitor",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "SecondaryMonitor"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Launch on Secondary Monitor",
+    "hint": "Check this if you want Rocksmith to run on your second monitor.\nThis only works in WINDOWED MODE inside Rocksmith.\nSet Rocksmith to the full resolution of the monitor but keep it in windowed mode.\nYou will still need to set the location below.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "LaunchOnExternalMonitorMod",
+    "entry": "SecondaryMonitor",
+    "heading": "Game & Window",
+    "entryTitle": "Launch on Secondary Monitor"
+  },
+  {
+    "key": "SecondaryMonitorXPosition",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "SecondaryMonitorXPosition"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Secondary Monitor X Position",
+    "hint": "X position (in pixels) where Rocksmith launches on your secondary monitor.\nUse the capture helper on the Mod Settings page to fill this in.",
+    "category": "Mod Settings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "SecondaryMonitor",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "LaunchOnExternalMonitorMod",
+    "entry": "SecondaryMonitor",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "SecondaryMonitorYPosition",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "SecondaryMonitorYPosition"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Secondary Monitor Y Position",
+    "hint": "Y position (in pixels) where Rocksmith launches on your secondary monitor.\nUse the capture helper on the Mod Settings page to fill this in.",
+    "category": "Mod Settings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "SecondaryMonitor",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "LaunchOnExternalMonitorMod",
+    "entry": "SecondaryMonitor",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "GuitarSpeak",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "GuitarSpeak"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Guitar Speak",
+    "hint": "Use your guitar to control the menus!",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "GuitarSpeakMod",
+    "entry": "GuitarSpeak",
+    "heading": "Game & Window",
+    "entryTitle": "Guitar Speak"
+  },
+  {
+    "key": "GuitarSpeakWhileTuning",
+    "ini": {
+      "section": "Guitar Speak",
+      "name": "GuitarSpeakWhileTuning"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Guitar Speak While Tuning",
+    "hint": "For advanced users only!\nUse Guitar Speak in tuning menus.\nThis can potentially stop you from tuning, or playing songs, if set up improperly.",
+    "category": "Guitar Speak",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "GuitarSpeak",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "GuitarSpeakMod",
+    "entry": "GuitarSpeak",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "GuitarSpeakCustomEditor",
+    "ini": {
+      "section": "Guitar Speak",
+      "name": "CustomEditor"
+    },
+    "type": "String",
+    "default": "",
+    "label": "Note Mappings",
+    "hint": "Open the Guitar Speak note-mapping editor.",
+    "category": "Guitar Speak",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "GuitarSpeak",
+      "equals": "on"
+    },
+    "editor": "GuitarSpeak",
+    "editedBy": null,
+    "mod": "GuitarSpeakMod",
+    "entry": "GuitarSpeak",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "GuitarSpeakDelete",
+    "ini": {
+      "section": "Guitar Speak",
+      "name": "GuitarSpeakDeleteWhen"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Delete Note",
+    "hint": "Note that acts as the Delete key while Guitar Speak is active.",
+    "category": "Guitar Speak",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "GuitarSpeak",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "GuitarSpeak",
+    "mod": "GuitarSpeakMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "GuitarSpeakSpace",
+    "ini": {
+      "section": "Guitar Speak",
+      "name": "GuitarSpeakSpaceWhen"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Space Note",
+    "hint": "Note that acts as the Space key while Guitar Speak is active.",
+    "category": "Guitar Speak",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "GuitarSpeak",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "GuitarSpeak",
+    "mod": "GuitarSpeakMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "GuitarSpeakEnter",
+    "ini": {
+      "section": "Guitar Speak",
+      "name": "GuitarSpeakEnterWhen"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Enter Note",
+    "hint": "Note that acts as the Enter key while Guitar Speak is active.",
+    "category": "Guitar Speak",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "GuitarSpeak",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "GuitarSpeak",
+    "mod": "GuitarSpeakMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "GuitarSpeakTab",
+    "ini": {
+      "section": "Guitar Speak",
+      "name": "GuitarSpeakTabWhen"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Tab Note",
+    "hint": "Note that acts as the Tab key while Guitar Speak is active.",
+    "category": "Guitar Speak",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "GuitarSpeak",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "GuitarSpeak",
+    "mod": "GuitarSpeakMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "GuitarSpeakPageUp",
+    "ini": {
+      "section": "Guitar Speak",
+      "name": "GuitarSpeakPGUPWhen"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Page Up Note",
+    "hint": "Note that acts as the Page Up key while Guitar Speak is active.",
+    "category": "Guitar Speak",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "GuitarSpeak",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "GuitarSpeak",
+    "mod": "GuitarSpeakMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "GuitarSpeakPageDown",
+    "ini": {
+      "section": "Guitar Speak",
+      "name": "GuitarSpeakPGDNWhen"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Page Down Note",
+    "hint": "Note that acts as the Page Down key while Guitar Speak is active.",
+    "category": "Guitar Speak",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "GuitarSpeak",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "GuitarSpeak",
+    "mod": "GuitarSpeakMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "GuitarSpeakUpArrow",
+    "ini": {
+      "section": "Guitar Speak",
+      "name": "GuitarSpeakUPWhen"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Up Arrow Note",
+    "hint": "Note that acts as the Up Arrow key while Guitar Speak is active.",
+    "category": "Guitar Speak",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "GuitarSpeak",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "GuitarSpeak",
+    "mod": "GuitarSpeakMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "GuitarSpeakDownArrow",
+    "ini": {
+      "section": "Guitar Speak",
+      "name": "GuitarSpeakDNWhen"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Down Arrow Note",
+    "hint": "Note that acts as the Down Arrow key while Guitar Speak is active.",
+    "category": "Guitar Speak",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "GuitarSpeak",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "GuitarSpeak",
+    "mod": "GuitarSpeakMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "GuitarSpeakEscape",
+    "ini": {
+      "section": "Guitar Speak",
+      "name": "GuitarSpeakESCWhen"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Escape Note",
+    "hint": "Note that acts as the Escape key while Guitar Speak is active.",
+    "category": "Guitar Speak",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "GuitarSpeak",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "GuitarSpeak",
+    "mod": "GuitarSpeakMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "GuitarSpeakClose",
+    "ini": {
+      "section": "Guitar Speak",
+      "name": "GuitarSpeakCloseWhen"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Close Note",
+    "hint": "Note that closes Guitar Speak while it is active.",
+    "category": "Guitar Speak",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "GuitarSpeak",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "GuitarSpeak",
+    "mod": "GuitarSpeakMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "GuitarSpeakOBracket",
+    "ini": {
+      "section": "Guitar Speak",
+      "name": "GuitarSpeakOBracketWhen"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Open Bracket Note",
+    "hint": "Note that acts as the Open Bracket key while Guitar Speak is active.",
+    "category": "Guitar Speak",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "GuitarSpeak",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "GuitarSpeak",
+    "mod": "GuitarSpeakMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "GuitarSpeakCBracket",
+    "ini": {
+      "section": "Guitar Speak",
+      "name": "GuitarSpeakCBracketWhen"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Close Bracket Note",
+    "hint": "Note that acts as the Close Bracket key while Guitar Speak is active.",
+    "category": "Guitar Speak",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "GuitarSpeak",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "GuitarSpeak",
+    "mod": "GuitarSpeakMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "GuitarSpeakTildea",
+    "ini": {
+      "section": "Guitar Speak",
+      "name": "GuitarSpeakTildeaWhen"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Tilde Note",
+    "hint": "Note that acts as the Tilde key while Guitar Speak is active.",
+    "category": "Guitar Speak",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "GuitarSpeak",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "GuitarSpeak",
+    "mod": "GuitarSpeakMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "GuitarSpeakForSlash",
+    "ini": {
+      "section": "Guitar Speak",
+      "name": "GuitarSpeakForSlashWhen"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Forward Slash Note",
+    "hint": "Note that acts as the Forward Slash key while Guitar Speak is active.",
+    "category": "Guitar Speak",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "GuitarSpeak",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "GuitarSpeak",
+    "mod": "GuitarSpeakMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "GuitarSpeakAlt",
+    "ini": {
+      "section": "Guitar Speak",
+      "name": "GuitarSpeakAltWhen"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Alt Note",
+    "hint": "Note that acts as the Alt key while Guitar Speak is active.",
+    "category": "Guitar Speak",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "GuitarSpeak",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "GuitarSpeak",
+    "mod": "GuitarSpeakMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "GreenScreenWallEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "GreenScreenWall"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Green Screen Wall",
+    "hint": "Changes just a section of the game background to all black, amusing for a selective \"green screen\" stream experience.\nInvalidated by No Loft.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "GreenScreenWallMod",
+    "entry": "GreenScreenWallEnabled",
+    "heading": "Highway & Scenery",
+    "entryTitle": "Green Screen Wall"
+  },
+  {
+    "key": "UpdateNoticeEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "UpdateNoticeEnabled"
+    },
+    "type": "Bool",
+    "default": "on",
+    "label": "Update Notice",
+    "hint": "Shows a notice in the main menu if a newer RSMods or RS_ASIO release is on GitHub.\nNothing is updated for you: the notice names what is out of date and where to download it.\nChecks the GitHub release pages in the background about once a month and stays silent if it cannot reach them.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "UpdateNoticeMod",
+    "entry": "UpdateNoticeEnabled",
+    "heading": "Game & Window",
+    "entryTitle": "Update Notice"
+  },
+  {
+    "key": "FretlessModeEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "Fretless"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Fretless Mode",
+    "hint": "Removes the fret wire from the neck, making your instrument appear to be fretless.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "FretlessMod",
+    "entry": "FretlessModeEnabled",
+    "heading": "Highway & Scenery",
+    "entryTitle": "Fretless Mode"
+  },
+  {
+    "key": "ExtendedRangeEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "ExtendedRange"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Extended Range",
+    "hint": "Alters the string and note colors to make it easier to play a 5-string bass or 7-string guitar.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "ExtendedRangeMod",
+    "entry": "ExtendedRangeEnabled",
+    "heading": "Tuning",
+    "entryTitle": "Extended Range"
+  },
+  {
+    "key": "ExtendedRangeDropTuning",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "ExtendedRangeDropTuning"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Extended Range Drop Tuning",
+    "hint": "By default we require a song to be in standard to trigger Extended Range.\nTurn this on if you want drop tunings to also trigger Extended Range.\n(Ex: if you drop to B but are playing Drop B, this will trigger Extended Range Mode.)",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "ExtendedRangeEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "ExtendedRangeMod",
+    "entry": "ExtendedRangeEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "ExtendedRangeFixBassTuning",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "ExtendedRangeFixBassTuning"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Fix Bass Tuning",
+    "hint": "Corrects bass tuning detection while Extended Range is active.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "ExtendedRangeEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "ExtendedRangeMod",
+    "entry": "ExtendedRangeEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "ExtendedRangeMode",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "ExtendedRangeModeAt"
+    },
+    "type": "Int",
+    "default": "-5",
+    "label": "Extended Range Mode Threshold",
+    "hint": "Extended Range is enabled when the lowest string is tuned to the note defined here.\nSee Custom Colors - Colorblind mode for the colors used while in ER mode.",
+    "category": "Mod Settings",
+    "min": -12,
+    "max": -2,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "ExtendedRangeEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "valueLabels": [
+      {
+        "value": -2,
+        "label": "D"
+      },
+      {
+        "value": -3,
+        "label": "C#"
+      },
+      {
+        "value": -4,
+        "label": "C"
+      },
+      {
+        "value": -5,
+        "label": "B"
+      },
+      {
+        "value": -6,
+        "label": "A#"
+      },
+      {
+        "value": -7,
+        "label": "A"
+      },
+      {
+        "value": -8,
+        "label": "G#"
+      },
+      {
+        "value": -9,
+        "label": "G"
+      },
+      {
+        "value": -10,
+        "label": "F#"
+      },
+      {
+        "value": -11,
+        "label": "F"
+      },
+      {
+        "value": -12,
+        "label": "Octave Down"
+      }
+    ],
+    "mod": "ExtendedRangeMod",
+    "entry": "ExtendedRangeEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "CustomStringColors",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "CustomStringColors"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Custom String Colors",
+    "hint": "Lets you define the string / note colors you want.\nSaves a normal set and a colorblind set.",
+    "category": "Mod Settings",
+    "min": 0,
+    "max": 2,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": "Colors",
+    "mod": "ExtendedRangeMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "SeparateNoteColors",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "SeparateNoteColors"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Separate Note Colors",
+    "hint": "Use a separate set of colors for notes, distinct from the string colors.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": "Colors",
+    "mod": "ExtendedRangeMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "UseExactColors",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "UseExactColors"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Use Exact Colors",
+    "hint": "Shade custom string and note colors the way the game shades its own, instead of the lighter look.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": "Colors",
+    "mod": "ExtendedRangeMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "SeparateNoteColorsMode",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "SeparateNoteColorsMode"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Separate Note Colors Mode",
+    "hint": "Which note color palette to use (normal or colorblind).",
+    "category": "Mod Settings",
+    "min": 0,
+    "max": 2,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "SeparateNoteColors",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": "Colors",
+    "mod": "ExtendedRangeMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "RainbowStringsEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "RainbowStrings"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Rainbow Strings",
+    "hint": "Experimental.\nHow Pro are you? This makes the player's guitar strings constantly cycle through colors.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "ExtendedRangeMod",
+    "entry": "RainbowStringsEnabled",
+    "heading": "Colors",
+    "entryTitle": "Rainbow Strings"
+  },
+  {
+    "key": "StringColorsCustomEditor",
+    "ini": {
+      "section": "String Colors",
+      "name": "CustomEditor"
+    },
+    "type": "String",
+    "default": "",
+    "label": "String & Note Color Editor",
+    "hint": "Open the custom string and note color palette editor",
+    "category": "",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": "StringColors",
+    "editedBy": null,
+    "mod": "ExtendedRangeMod",
+    "entry": "StringColorsCustomEditor",
+    "heading": "Colors",
+    "entryTitle": "Custom Colors"
+  },
+  {
+    "key": "RainbowStringsKey",
+    "ini": {
+      "section": "Keybinds",
+      "name": "RainbowStringsKey"
+    },
+    "type": "Key",
+    "default": "V",
+    "label": "Rainbow Strings",
+    "hint": "",
+    "category": "Keybinds",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "ExtendedRangeMod",
+    "entry": "RainbowStringsEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "ToggleExtendedRangeKey",
+    "ini": {
+      "section": "Keybinds",
+      "name": "ToggleExtendedRangeKey"
+    },
+    "type": "Key",
+    "default": "E",
+    "label": "Toggle Extended Range",
+    "hint": "",
+    "category": "Keybinds",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "ExtendedRangeMod",
+    "entry": "ExtendedRangeEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "UltrafastLoad",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "UltrafastLoad"
+    },
+    "type": "Bool",
+    "default": "on",
+    "label": "Ultrafast Load",
+    "hint": "Starts the game and adds your songs much faster, most of all with a big song library.\nTurn it off if you see problems at startup or with your song list.\nTakes effect the next time you start the game.",
+    "category": "Mod Settings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "UltrafastLoadMod",
+    "entry": "UltrafastLoad",
+    "heading": "Game & Window",
+    "entryTitle": "Ultrafast Load"
+  },
+  {
+    "key": "UplayLogin",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "UplayLogin"
+    },
+    "type": "Enum",
+    "default": "skip",
+    "label": "Uplay Login",
+    "hint": "Skip goes straight to your profile at startup, without the Uplay sign-in, which no longer works.\nSet it to Ask if you see problems signing in; Ask shows Rocksmith's own login.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [
+      "ask",
+      "skip"
+    ],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "UplayLoginMod",
+    "entry": "UplayLogin",
+    "heading": "Songs & Profiles",
+    "entryTitle": "Uplay Login"
+  },
+  {
+    "key": "ProfileAutoLoad",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "ProfileAutoLoad"
+    },
+    "type": "Bool",
+    "default": "on",
+    "label": "Load Profile Automatically",
+    "hint": "Loads your profile at startup without the profile screen.\nTurn it off if you see problems with your profile at startup.",
+    "category": "Mod Settings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "ProfileAutoLoadMod",
+    "entry": "ProfileAutoLoad",
+    "heading": "Songs & Profiles",
+    "entryTitle": "Load Profile Automatically"
+  },
+  {
+    "key": "ProfileToLoad",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "ProfileToLoad"
+    },
+    "type": "String",
+    "default": "",
+    "label": "Profile to Load",
+    "hint": "The name of the profile to load. Leave it empty to load the profile you picked last.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "ProfileAutoLoad",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "ProfileAutoLoadMod",
+    "entry": "ProfileAutoLoad",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "AutoProfile",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "AutoProfile"
+    },
+    "type": "String",
+    "default": "",
+    "label": "Profile Picked Last",
+    "hint": "Remembered for you when you pick a profile. Clear it and the most recently used profile loads instead.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "ProfileAutoLoad",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "ProfileAutoLoadMod",
+    "entry": "ProfileAutoLoad",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "ForceReEnumerationEnabled",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "ForceReEnumeration"
+    },
+    "type": "Enum",
+    "default": "off",
+    "label": "Force Enumeration",
+    "hint": "Game will automatically start an enumeration sequence when a new psarc (CDLC) file is detected in the dlc folder.\nNot necessary to enable if you are already using Rocksniffer to do the same thing.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [
+      "off",
+      "manual",
+      "automatic"
+    ],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "EnumerationMod",
+    "entry": "ForceReEnumerationEnabled",
+    "heading": "Songs & Profiles",
+    "entryTitle": "Force Enumeration"
+  },
+  {
+    "key": "CheckForNewSongsInterval",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "CheckForNewSongsInterval"
+    },
+    "type": "Int",
+    "default": "5000",
+    "label": "Song Scan Interval (seconds)",
+    "hint": "How often (in seconds) to scan for new CDLC when automatic enumeration is enabled.",
+    "category": "Mod Settings",
+    "min": 100,
+    "max": 100000000,
+    "scale": 0.001,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "ForceReEnumerationEnabled",
+      "equals": "automatic"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "EnumerationMod",
+    "entry": "ForceReEnumerationEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "ForceReEnumerationKey",
+    "ini": {
+      "section": "Keybinds",
+      "name": "ForceReEnumerationKey"
+    },
+    "type": "Key",
+    "default": "F",
+    "label": "Force Re-Enumeration",
+    "hint": "",
+    "category": "Keybinds",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "EnumerationMod",
+    "entry": "ForceReEnumerationEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "CustomHighwayColors",
+    "ini": {
+      "section": "Highway Colors",
+      "name": "CustomHighwayColors"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Custom Highway Colors",
+    "hint": "Lets you change the colors of the noteway in game.\nCan be useful for streamers who want to make the noteway invisible.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": "HighwayColors",
+    "editedBy": "Colors",
+    "mod": "CustomHighwayColorsMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "CalibrationModEnabled",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "CalibrationModEnabled"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Measured Input Calibration",
+    "hint": "Steers input gain from the live detector level and saves a measured noise floor.",
+    "category": "Mod Settings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "CalibrationMod",
+    "entry": "CalibrationModEnabled",
+    "heading": "Audio",
+    "entryTitle": "Measured Input Calibration"
+  },
+  {
+    "key": "CalibrationNoiseFloorOffsetDb",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "CalibrationNoiseFloorOffsetDb"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Noise Floor Offset",
+    "hint": "Moves the saved floor by whole decibels; it stays at least 3 dB above the measured median.",
+    "category": "Mod Settings",
+    "min": -12,
+    "max": 12,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": "CalibrationOverlay",
+    "mod": "CalibrationMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "CalibrationNoiseFloorOffsetDbP2",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "CalibrationNoiseFloorOffsetDbP2"
+    },
+    "type": "Int",
+    "default": "0",
+    "label": "Noise Floor Offset (Player 2)",
+    "hint": "Player 2's own noise floor offset in whole decibels, used in multiplayer calibration.",
+    "category": "Mod Settings",
+    "min": -12,
+    "max": 12,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": "CalibrationOverlay",
+    "mod": "CalibrationMod",
+    "entry": null,
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "CalibrationShowResults",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "CalibrationShowResults"
+    },
+    "type": "Bool",
+    "default": "on",
+    "label": "Show Calibration Results",
+    "hint": "Shows the results summary after calibration.",
+    "category": "Mod Settings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "CalibrationMod",
+    "entry": "CalibrationModEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "AltOutputSampleRate",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AltOutputSampleRate"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Alternative Output Sample Rate",
+    "hint": "Force Rocksmith to output audio at an alternative sample rate.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "AlternativeSampleRateMod",
+    "entry": "AltOutputSampleRate",
+    "heading": "Audio",
+    "entryTitle": "Alternative Output Sample Rate"
+  },
+  {
+    "key": "AlternativeOutputSampleRate",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "AlternativeOutputSampleRate"
+    },
+    "type": "Enum",
+    "default": "48000",
+    "label": "Output Sample Rate",
+    "hint": "The output sample rate to use when the override is enabled.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [
+      "44100",
+      "48000",
+      "88200",
+      "96000",
+      "176400",
+      "192000"
+    ],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "AltOutputSampleRate",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "AlternativeSampleRateMod",
+    "entry": "AltOutputSampleRate",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "AllowAudioInBackground",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "AllowAudioInBackground"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Allow Audio in Background",
+    "hint": "Keeps game audio playing when Rocksmith loses window focus.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "AllowAudioInBackgroundMod",
+    "entry": "AllowAudioInBackground",
+    "heading": "Audio",
+    "entryTitle": "Allow Audio in Background"
+  },
+  {
+    "key": "BackupProfile",
+    "ini": {
+      "section": "GUI Settings",
+      "name": "BackupProfile"
+    },
+    "type": "Bool",
+    "default": "on",
+    "label": "Backup Profile",
+    "hint": "Every time you play Rocksmith there is an extremely small chance your save can get corrupted.\nWhen your save gets corrupted, most of the time you can't recover and need to start anew.\nThis mod will create a backup of your save every time you open this GUI,\nand every 10 minutes while Rocksmith is running (only when your save changed).\nBackups go in the Profile_AutoBackups folder: the last hour, 6 hourly, 4 quarter-daily and 30 daily backups are kept.\nFast Profile Load/Save needs this on.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "ProfileBackupsMod",
+    "entry": "BackupProfile",
+    "heading": "Songs & Profiles",
+    "entryTitle": "Backup Profile"
+  },
+  {
+    "key": "FastProfileLoadAndSave",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "FastProfileLoadAndSave"
+    },
+    "type": "Bool",
+    "default": "on",
+    "label": "Fast Profile Load/Save",
+    "hint": "Big profiles can freeze Rocksmith for minutes when it loads them, and crash it when it saves them.\nThis mod saves and loads the profile in pieces instead, so the game keeps running and doesn't run out of memory.\nBecause it changes how your profile is saved, it needs Backup Profile on, and only runs once your profiles have been backed up.\nThis mod must be enabled when you start the game for it to take effect.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "BackupProfile",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "ProfileBackupsMod",
+    "entry": "BackupProfile",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "EnableTelemetry",
+    "ini": {
+      "section": "Archipelago",
+      "name": "EnableTelemetry"
+    },
+    "type": "Bool",
+    "default": "0",
+    "label": "Archipelago",
+    "hint": "Send gameplay data to the local Archipelago client on Remastered. Restart Rocksmith to apply.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "GameplayTelemetryMod",
+    "entry": "EnableTelemetry",
+    "heading": "Game & Window",
+    "entryTitle": "Archipelago"
+  },
+  {
+    "key": "TelemetryPort",
+    "ini": {
+      "section": "Archipelago",
+      "name": "TelemetryPort"
+    },
+    "type": "Int",
+    "default": "53513",
+    "label": "TCP port",
+    "hint": "Match the Archipelago client's telemetry port. Restart Rocksmith to apply.",
+    "category": "Mod Settings",
+    "min": 1,
+    "max": 65535,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "GameplayTelemetryMod",
+    "entry": "EnableTelemetry",
+    "heading": null,
+    "entryTitle": null
+  }
+]

@@ -3,7 +3,17 @@
 #include "../Keyboard.hpp"
 
 using Framework::ModContext;
+using Framework::SettingDefs;
+using Framework::SettingDef;
 namespace Setting = Settings::Setting;
+
+SettingDefs ScreenShotScoresMod::Settings() const {
+	return {
+		SettingDef::Toggle(Setting::ScreenShotScores, "ScreenShotScores", "Screenshot Scores")
+			.Hint("We will automatically take a Steam screenshot whenever you finish a song.")
+			.Heading(Framework::SettingHeading::SongsAndProfiles)
+	};
+}
 
 bool ScreenShotScoresMod::IsEnabled(const ModContext& c) const {
 	return c.IsOn(Setting::ScreenShotScores);

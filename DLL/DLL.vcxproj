@@ -31,6 +31,9 @@
     <ClCompile Include="Mods\GameplayTelemetryBridge.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
+    <ClCompile Include="Mods\GameplayTelemetryHud.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="Mods\AnchorPassSpeedup.cpp">
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../stdafx.h</PrecompiledHeaderFile>
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
@@ -569,6 +572,7 @@
     <ClInclude Include="Mods\GameplayTelemetryResult.hpp" />
     <ClInclude Include="Mods\GameplayTelemetryConfig.hpp" />
     <ClInclude Include="Mods\GameplayTelemetryBridge.hpp" />
+    <ClInclude Include="Mods\GameplayTelemetryHud.hpp" />
     <ClInclude Include="Mods\AnchorPassSpeedup.hpp" />
     <ClInclude Include="Mods\PhraseBanner.hpp" />
     <ClInclude Include="Mods\PhraseBanner\phrase_bars_vtf.h" />

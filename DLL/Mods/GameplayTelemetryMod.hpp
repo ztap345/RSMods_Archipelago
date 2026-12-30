@@ -9,6 +9,7 @@
 #include "GameplayTelemetryAttempt.hpp"
 #include "GameplayTelemetryResult.hpp"
 #include "GameplayTelemetryBridge.hpp"
+#include "GameplayTelemetryHud.hpp"
 
 class GameplayTelemetryMod : public Framework::IMod {
 public:
@@ -51,4 +52,5 @@ private:
     GameplayTelemetryAttempt::Tracker attemptTracker;
     GameplayTelemetryResult::Collector resultCollector;
     GameplayTelemetryBridge bridge;
+    GameplayTelemetryHud hud;
 };

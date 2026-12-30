@@ -243,7 +243,10 @@ Framework::SettingDefs GameplayTelemetryMod::Settings() const {
         Framework::Numeric("TelemetryPort", "TCP port")
             .Ini("Archipelago", "TelemetryPort").Default(std::to_string(GameplayTelemetryConfig::defaultPort))
             .Range(1, 65535).ListedUnder("EnableTelemetry")
-            .Hint("Match the Archipelago client's telemetry port. Restart Rocksmith to apply.")
+            .Hint("Match the Archipelago client's telemetry port. Restart Rocksmith to apply."),
+        Framework::Toggle(GameplayTelemetryHud::setting, "Show Archipelago attempt status")
+            .Ini("Archipelago", GameplayTelemetryHud::setting).Default("on").ListedUnder("EnableTelemetry")
+            .Hint("Show whether the current attempt is eligible for Archipelago credit.")
     };
 }
 
@@ -316,6 +319,7 @@ void GameplayTelemetryMod::OnTick(ModContext& context) {
     const auto native = GameplayTelemetryEvents::Drain(GameState::currentMenu, startupVerbose);
     if (context.phase == Framework::GamePhase::Loading || !GameState::GameLoaded.load()) {
         LogAttemptChanges(attemptTracker.Stop("game_not_loaded"), GameState::currentMenu);
+        hud.Clear(context);
         const auto loadingNow = std::chrono::steady_clock::now();
         if (loadingNow >= nextHeartbeat) {
             bridge.PublishSnapshot({{"status", "loading"}, {"menu", GameState::currentMenu}});
@@ -411,6 +415,8 @@ void GameplayTelemetryMod::OnTick(ModContext& context) {
         LogResult(*retainedResult);
     }
     const auto& attempt = attemptTracker.GetState();
+    const auto hudPeer = bridge.ReadHudPeer();
+    hud.Update(context, attempt, attemptSample.screen, hudPeer.get(), now);
 
     const char* phase = context.phase == Framework::GamePhase::Song ? "Song" : "Menu";
 
@@ -513,8 +519,9 @@ void GameplayTelemetryMod::OnTick(ModContext& context) {
     nextHeartbeat = now + std::chrono::seconds(1);
 }
 
-void GameplayTelemetryMod::OnDisabled(ModContext&) {
+void GameplayTelemetryMod::OnDisabled(ModContext& context) {
     if (!startupEnabled) return;
+    hud.Clear(context);
     LogAttemptChanges(attemptTracker.Stop("observer_disabled"), GameState::currentMenu);
     GameplayTelemetryEvents::Drain(GameState::currentMenu, startupVerbose);
     GameplayTelemetryEvents::SetEnabled(false);

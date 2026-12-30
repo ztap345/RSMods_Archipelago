@@ -13,13 +13,16 @@
 #include <objbase.h>
 #endif
 #include "GameplayTelemetryBridge.hpp"
+#include "../Framework/AtomicSharedPtr.hpp"
 
 #include <array>
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <deque>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 
@@ -29,6 +32,9 @@
 namespace {
     using Json = nlohmann::json;
     using Clock = std::chrono::steady_clock;
+    using State = GameplayTelemetryBridge::StatusState;
+    using Reason = GameplayTelemetryBridge::StatusReason;
+    constexpr char hudCapability[] = "attempt_status_v1";
     constexpr size_t maxServerLine = 65536;
     constexpr size_t maxClientLine = 4096;
     constexpr auto connectionTimeout = std::chrono::seconds(5);
@@ -69,6 +75,43 @@ namespace {
         return item != message.end() && item->is_number_integer() && *item > 0 &&
             *item <= INT64_MAX;
     }
+
+    bool HasHudCapability(const Json& message) {
+        const auto capabilities = message.find("capabilities");
+        if (capabilities == message.end() || !capabilities->is_array()) return false;
+
+        for (const auto& capability : *capabilities) {
+            if (capability == hudCapability) return true;
+        }
+        return false;
+    }
+
+    struct StatusCode {
+        std::string_view reasonCode;
+        std::string_view stateCode;
+        State state;
+        Reason reason;
+    };
+
+    constexpr StatusCode statusCodes[] = {
+        {"identifying", "pending", State::Pending, Reason::Identifying},
+        {"none", "valid", State::Valid, Reason::None},
+        {"unobserved_start", "invalid", State::Invalid, Reason::UnobservedStart},
+        {"song_locked", "invalid", State::Invalid, Reason::SongLocked},
+        {"path_locked", "invalid", State::Invalid, Reason::PathLocked},
+        {"riff_repeater", "invalid", State::Invalid, Reason::RiffRepeater},
+        {"telemetry_fault", "invalid", State::Invalid, Reason::TelemetryFault},
+        {"sampling_gap", "invalid", State::Invalid, Reason::SamplingGap},
+        {"arrangement_changed", "invalid", State::Invalid, Reason::ArrangementChanged},
+        {"catalog_unavailable", "invalid", State::Invalid, Reason::CatalogUnavailable},
+        {"rerolled", "invalid", State::Invalid, Reason::Rerolled},
+        {"room_changed", "invalid", State::Invalid, Reason::RoomChanged},
+        {"journal_gap", "invalid", State::Invalid, Reason::JournalGap},
+        {"deathlink", "invalid", State::Invalid, Reason::DeathLink},
+        {"unassigned", "inactive", State::Inactive, Reason::Unassigned},
+        {"no_objectives", "inactive", State::Inactive, Reason::NoObjectives},
+        {"client_not_ready", "unavailable", State::Unavailable, Reason::ClientNotReady},
+    };
 }
 
 struct GameplayTelemetryBridge::Impl {
@@ -76,11 +119,22 @@ struct GameplayTelemetryBridge::Impl {
         uint64_t id = 0;
         std::string line;
     };
+    struct Observation {
+        uint64_t snapshotId;
+        uint64_t attemptId;
+        Clock::time_point publishedAt;
+    };
+    struct SnapshotFrame {
+        std::shared_ptr<const Frame> frame;
+        std::optional<Observation> observation;
+    };
     const std::string session = SessionId();
     // Producer is the framework thread only. Worker reads immutable copies.
     // Atomic shared_ptr operations may synchronize internally, but never hold
     // a game-thread lock across socket operations or wait on a client.
-    std::atomic<std::shared_ptr<const Frame>> snapshot;
+    Framework::AtomicSharedPtr<const SnapshotFrame> snapshot;
+    Framework::AtomicSharedPtr<const HudPeer> hudPeer;
+    const std::shared_ptr<const HudPeer> disconnectedPeer = std::make_shared<const HudPeer>(false, std::nullopt);
     std::array<std::atomic<std::shared_ptr<const Frame>>, resultCapacity> results{};
     std::atomic_uint64_t published{0};
     std::atomic_uint64_t acknowledged{0};
@@ -103,8 +157,13 @@ struct GameplayTelemetryBridge::Impl {
     void Snapshot(Json data) {
         auto message = Envelope("snapshot");
         message["snapshot_id"] = ++snapshotSequence;
+        std::optional<Observation> observation;
+        const auto attempt = data.find("attempt");
+        if (attempt != data.end() && attempt->is_object() && (*attempt)["open"] == true && PositiveId(*attempt, "id")) {
+            observation = Observation{snapshotSequence, (*attempt)["id"].get<uint64_t>(), Clock::now()};
+        }
         message["data"] = std::move(data);
-        snapshot.store(Encode(std::move(message), snapshotSequence));
+        snapshot.store(std::make_shared<const SnapshotFrame>(Encode(std::move(message), snapshotSequence), observation));
     }
 
     void Result(Json data) {
@@ -122,11 +181,60 @@ struct GameplayTelemetryBridge::Impl {
         return last > resultCapacity ? last - resultCapacity + 1 : 1;
     }
 
+    void ReceiveHudStatus(const Json& message, const std::deque<Observation>& sent, uint64_t& lastAccepted) {
+        const auto sessionId = message.find("session_id");
+        const auto state = message.find("state");
+        const auto reason = message.find("reason");
+        const auto apConnected = message.find("ap_connected");
+        if (sessionId == message.end() || *sessionId != session ||
+            !PositiveId(message, "attempt_id") || !PositiveId(message, "snapshot_id") ||
+            state == message.end() || !state->is_string() || reason == message.end() || !reason->is_string() ||
+            apConnected == message.end() || !apConnected->is_boolean()) return;
+
+        const auto snapshotId = message["snapshot_id"].get<uint64_t>();
+        const auto attemptId = message["attempt_id"].get<uint64_t>();
+        if (snapshotId <= lastAccepted) return;
+
+        const auto latest = snapshot.load();
+        if (!latest || !latest->observation || latest->observation->attemptId != attemptId) return;
+
+        const auto now = Clock::now();
+        for (const auto& observation : sent) {
+            if (observation.snapshotId != snapshotId || observation.attemptId != attemptId ||
+                now - observation.publishedAt >= statusLifetime) continue;
+
+            const auto& stateCode = state->get_ref<const std::string&>();
+            const auto& reasonCode = reason->get_ref<const std::string&>();
+            for (const auto& code : statusCodes) {
+                if (code.stateCode != stateCode || code.reasonCode != reasonCode) continue;
+
+                const AttemptStatus status{attemptId, observation.publishedAt, code.state, code.reason,
+                                           apConnected->get<bool>()};
+                hudPeer.store(std::make_shared<const HudPeer>(true, status));
+                lastAccepted = snapshotId;
+                return;
+            }
+            return;
+        }
+    }
+
     void Connection(std::stop_token stop, SOCKET socket) {
         bool negotiated = false;
+        bool hudNegotiated = false;
+        struct ResetHudPeer {
+            Impl& bridge;
+            const bool& supported;
+            ~ResetHudPeer() {
+                if (supported) bridge.hudPeer.store(bridge.disconnectedPeer);
+            }
+        } resetHudPeer{*this, hudNegotiated};
+
         bool greeting = false;
         bool initialSnapshot = true;
         uint64_t snapshotSent = 0;
+        uint64_t lastHudResponse = 0;
+        std::deque<Observation> sentObservations;
+        std::optional<Observation> sendingObservation;
         uint64_t cursor = acknowledged.load() + 1;
         std::optional<uint64_t> awaitingAck;
         std::optional<uint64_t> sendingEvent;
@@ -148,6 +256,7 @@ struct GameplayTelemetryBridge::Impl {
             if (negotiated && output.empty()) {
                 Json control;
                 sendingEvent.reset();
+                sendingObservation.reset();
                 if (greeting) {
                     control = Envelope("hello");
                     control["read_only"] = true;
@@ -155,16 +264,33 @@ struct GameplayTelemetryBridge::Impl {
                     control["last_event_id"] = published.load();
                     control["acknowledged_through"] = acknowledged.load();
                     control["oldest_event_id"] = Oldest(published.load());
+                    if (hudNegotiated) control["capabilities"] = Json::array({hudCapability});
                     greeting = false;
                 }
                 else if (initialSnapshot) {
                     const auto latest = snapshot.load();
-                    if (latest) { output = latest->line; snapshotSent = latest->id; }
+                    if (latest) {
+                        output = latest->frame->line;
+                        snapshotSent = latest->frame->id;
+                        sendingObservation = latest->observation;
+                    }
                     initialSnapshot = false;
                 }
                 else if (!awaitingAck && cursor <= published.load()) {
                     const uint64_t oldest = Oldest(published.load());
                     if (cursor < oldest) {
+                        // Python invalidates the session on a gap. Retire every observation
+                        // sent before it, including the initial snapshot on reconnect.
+                        if (hudNegotiated) {
+                            lastHudResponse = snapshotSent;
+                            std::optional<AttemptStatus> invalid;
+                            if (!sentObservations.empty()) {
+                                invalid = AttemptStatus{sentObservations.back().attemptId, now,
+                                    State::Invalid, Reason::JournalGap, false};
+                            }
+                            sentObservations.clear();
+                            hudPeer.store(std::make_shared<const HudPeer>(true, invalid));
+                        }
                         control = Envelope("gap");
                         control["from_event_id"] = cursor;
                         control["through_event_id"] = oldest - 1;
@@ -178,7 +304,11 @@ struct GameplayTelemetryBridge::Impl {
                 }
                 else {
                     const auto latest = snapshot.load();
-                    if (latest && latest->id != snapshotSent) { output = latest->line; snapshotSent = latest->id; }
+                    if (latest && latest->frame->id != snapshotSent) {
+                        output = latest->frame->line;
+                        snapshotSent = latest->frame->id;
+                        sendingObservation = latest->observation;
+                    }
                 }
                 if (!control.is_null()) output = control.dump() + '\n';
                 if (!output.empty()) { offset = 0; writeStarted = now; }
@@ -200,6 +330,15 @@ struct GameplayTelemetryBridge::Impl {
                     if (offset == output.size()) {
                         output.clear();
                         if (sendingEvent) { awaitingAck = sendingEvent; ackStarted = Clock::now(); }
+                        if (hudNegotiated && sendingObservation) {
+                            // Keep a bounded record of observations actually sent on this connection.
+                            constexpr size_t observationLimit = 128;
+                            while (!sentObservations.empty() && (sentObservations.size() >= observationLimit ||
+                                now - sentObservations.front().publishedAt >= statusLifetime)) {
+                                sentObservations.pop_front();
+                            }
+                            sentObservations.push_back(*sendingObservation);
+                        }
                     }
                 }
                 else if (count == 0 || WSAGetLastError() != WSAEWOULDBLOCK) return;
@@ -227,6 +366,8 @@ struct GameplayTelemetryBridge::Impl {
                     if (!negotiated && message["type"] == "hello") {
                         negotiated = true;
                         greeting = true;
+                        hudNegotiated = HasHudCapability(message);
+                        hudPeer.store(hudNegotiated ? std::make_shared<const HudPeer>(true, std::nullopt) : nullptr);
                         Report("client_connected session_id=" + session);
                     }
                     else if (negotiated && message["type"] == "ack" && awaitingAck &&
@@ -235,6 +376,9 @@ struct GameplayTelemetryBridge::Impl {
                         acknowledged.store(*awaitingAck);
                         cursor = *awaitingAck + 1;
                         awaitingAck.reset();
+                    }
+                    else if (hudNegotiated && message["type"] == "attempt_status") {
+                        ReceiveHudStatus(message, sentObservations, lastHudResponse);
                     }
                     else {
                         Report("client_rejected reason=unexpected_message_or_ack");
@@ -317,4 +461,8 @@ void GameplayTelemetryBridge::PublishSnapshot(nlohmann::json data) {
 
 void GameplayTelemetryBridge::PublishResult(nlohmann::json data) {
     if (impl) impl->Result(std::move(data));
+}
+
+std::shared_ptr<const GameplayTelemetryBridge::HudPeer> GameplayTelemetryBridge::ReadHudPeer() const {
+    return impl ? impl->hudPeer.load() : nullptr;
 }

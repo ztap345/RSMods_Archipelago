@@ -288,13 +288,13 @@ live in the standalone APWorld/client repository. Use that plan for cross-reposi
 In the configurator, open **Game & Window** and turn on **Archipelago**.
 Set the TCP port to match the client. The switch saves `1` for on and `0` for off.
 Restart Rocksmith after either change. Debug and Release Win32 builds support
-explicit opt-in on the validated Remastered image. Networking stays on loopback,
-with one read-only consumer.
+explicit opt-in on the validated Remastered image. One local client connects over loopback.
 
 | Key | Default | Values | Info |
 | --- | ------- | ------ | ---- |
 | `EnableTelemetry` | `0` in both builds | `0` / `1` | Explicit opt-in. Disabled skips observers, sampling and TCP. Invalid values disable telemetry. Existing explicit `1` is honored. |
 | `TelemetryPort` | `53513` | integer `1`–`65535` | Must match the external client's `--telemetry-port`. Invalid values fall back to `53513` with a warning. |
+| `ShowArchipelagoAttemptStatus` | `on` | `on` / `off` | Show the current attempt status below the optional timer and accuracy when a compatible client connects. |
 | `VerboseTelemetry` | `0` | `0` / `1` | Optional detailed identity/heartbeat/native-drain logs; INI-only and restart-required. The GUI preserves this setting. Invalid values stay quiet. |
 
 The existing diagnostic `RSMODS_TELEMETRY_PORT` environment override takes priority over
@@ -611,8 +611,15 @@ Mostly GUI-only; the game DLL reads only `BackupProfile`.
 Debug and Release Win32 builds include an opt-in observer for the tested Rocksmith 2014
 Remastered executable. It tracks Learn a Song attempts, pause/Resume, Restart, RR
 invalidation, arrangement IDs and retained completion counters. It publishes protocol-1
-newline-delimited JSON on loopback TCP port 53513. The bridge accepts negotiation and
-result receipt acknowledgements only; it does not accept gameplay commands.
+newline-delimited JSON on loopback TCP port 53513. Alongside negotiation and result
+acknowledgements, the bridge accepts display-only status replies when both sides
+advertise `attempt_status_v1`. These replies expire after three seconds. A journal
+gap clears prior eligibility and retires outstanding replies for earlier observations.
+
+**AP Eligible** means the attempt can still earn credit. **Server offline** means
+the local client is tracking an authorized attempt during an AP server outage.
+**AP Checking** appears while the client confirms eligibility after reconnecting.
+**Client disconnected** means RSMods lost contact with the local client.
 
 To disable the entire observer before startup, add/edit this in the game's existing
 RSMods.ini, preserving its other settings:

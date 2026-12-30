@@ -5292,5 +5292,29 @@
     "entry": "EnableTelemetry",
     "heading": null,
     "entryTitle": null
+  },
+  {
+    "key": "ShowArchipelagoAttemptStatus",
+    "ini": {
+      "section": "Archipelago",
+      "name": "ShowArchipelagoAttemptStatus"
+    },
+    "type": "Bool",
+    "default": "on",
+    "label": "Show Archipelago attempt status",
+    "hint": "Show whether the current attempt is eligible for Archipelago credit.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "GameplayTelemetryMod",
+    "entry": "EnableTelemetry",
+    "heading": null,
+    "entryTitle": null
   }
 ]

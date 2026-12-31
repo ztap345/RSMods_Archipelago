@@ -414,9 +414,16 @@ void GameplayTelemetryMod::OnTick(ModContext& context) {
         bridge.PublishResult(ResultData(*retainedResult));
         LogResult(*retainedResult);
     }
+
     const auto& attempt = attemptTracker.GetState();
-    const auto hudPeer = bridge.ReadHudPeer();
-    hud.Update(context, attempt, attemptSample.screen, hudPeer.get(), now);
+    // Split screen uses the original HUD positions for both players.
+    if (GameState::IsMultiplayer()) {
+        hud.Clear(context);
+    }
+    else {
+        const auto hudPeer = bridge.ReadHudPeer();
+        hud.Update(context, attempt, attemptSample.screen, hudPeer.get(), now);
+    }
 
     const char* phase = context.phase == Framework::GamePhase::Song ? "Song" : "Menu";
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -31,10 +32,13 @@ namespace Framework {
 		int fontHeight = 0; // 0 = shared default font; >0 = custom size (feeds DX9DrawText::setFontSize)
 	};
 
+	enum class SongPanelSlot { Timer, Accuracy, Status, Detail, None };
+
 	// Lower order sits nearer the anchor edge within the same anchor.
 	struct HudPlacement {
 		HudAnchor anchor = HudAnchor::TopLeft;
 		int order = 0;
+		SongPanelSlot panelSlot = SongPanelSlot::None;
 	};
 
 	enum class HudAlign { Left, Center, Right };
@@ -65,12 +69,26 @@ namespace Framework {
 	// is not wider than that or aspect <= 0.
 	HudArea CenteredArea(float displayWidth, float displayHeight, float aspect);
 
+	constexpr size_t kSongPanelSlots = static_cast<size_t>(SongPanelSlot::None);
+	using SongPanelItems = std::array<HudArea, kSongPanelSlots>;
+
+	struct SongPanelLayout {
+		HudArea bounds;
+		SongPanelItems items;
+		float dividerY = 0.0f;
+		float radius = 0.0f;
+	};
+
+	// A zero-sized item is absent. Positions are relative to the full game viewport.
+	SongPanelLayout LayoutSongPanel(float displayWidth, float displayHeight, SongPanelItems items);
+
 	struct HudElement {
 		const IMod* owner = nullptr; // Opaque key; never dereferenced on the render thread.
 		std::string id;
 		HudAnchor anchor = HudAnchor::TopLeft;
 		int order = 0;
 		HudText snapshot;
+		SongPanelSlot panelSlot = SongPanelSlot::None;
 	};
 
 	// Decoupling-only: mods push snapshots here instead of writing GameOverlay globals directly.
@@ -84,6 +102,8 @@ namespace Framework {
 
 		// MainThread: upsert this owner's element by id.
 		void Set(const IMod* owner, std::string_view id, HudPlacement placement, HudText snapshot);
+		// MainThread: group participating slots while the requesting mod is active.
+		void SetSongPanel(const IMod* owner, bool enabled);
 		// MainThread: drop every element owned by this mod.
 		void RemoveMod(const IMod* owner);
 

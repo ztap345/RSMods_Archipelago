@@ -11,7 +11,8 @@ namespace Setting = Settings::Setting;
 namespace {
 	constexpr char kP2Left[] = "SongAccuracyP2Left";
 
-	constexpr Framework::HudSlot kPlayer1Slot{ "song-accuracy", { Framework::HudAnchor::TopRight, 10 } };
+	constexpr Framework::HudSlot kPlayer1Slot{ "song-accuracy",
+		{ Framework::HudAnchor::TopRight, 10, Framework::SongPanelSlot::Accuracy } };
 	constexpr Framework::HudSlot kPlayer2LeftSlot{ "song-accuracy-player2", { Framework::HudAnchor::MiddleLeft, 10 } };
 	constexpr Framework::HudSlot kPlayer2RightSlot{ "song-accuracy-player2", { Framework::HudAnchor::MiddleRight, 10 } };
 }

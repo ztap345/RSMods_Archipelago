@@ -6,8 +6,10 @@ namespace {
     using Reason = GameplayTelemetryBridge::StatusReason;
     using Screen = GameplayTelemetryAttempt::Screen;
 
-    constexpr Framework::HudSlot kStatus{"ap-attempt", {Framework::HudAnchor::TopRight, 20}};
-    constexpr Framework::HudSlot kDetail{"ap-attempt-reason", {Framework::HudAnchor::TopRight, 30}};
+    constexpr Framework::HudSlot kStatus{"ap-attempt",
+        {Framework::HudAnchor::TopRight, 20, Framework::SongPanelSlot::Status}};
+    constexpr Framework::HudSlot kDetail{"ap-attempt-reason",
+        {Framework::HudAnchor::TopRight, 30, Framework::SongPanelSlot::Detail}};
 
     struct Style {
         const char* label;
@@ -62,10 +64,21 @@ namespace {
 void GameplayTelemetryHud::Update(Framework::ModContext& context,
     const GameplayTelemetryAttempt::State& attempt, Screen screen,
     const GameplayTelemetryBridge::HudPeer* peer, std::chrono::steady_clock::time_point now) {
+    if (!context.IsOn(setting)) {
+        Clear(context);
+        return;
+    }
+
+    // Keep the timer and accuracy in place across restarts and client disconnects.
+    if (!panelEnabled) {
+        context.Hud().SetSongPanel(true);
+        panelEnabled = true;
+    }
+
     const bool inAttempt = attempt.open &&
         (screen == Screen::Playing || screen == Screen::Pause || screen == Screen::RiffRepeater);
-    if (!inAttempt || !peer || !context.IsOn(setting)) {
-        Clear(context);
+    if (!inAttempt || !peer) {
+        ClearStatus(context);
         return;
     }
 
@@ -120,6 +133,14 @@ void GameplayTelemetryHud::Publish(Framework::ModContext& context, Display displ
 }
 
 void GameplayTelemetryHud::Clear(Framework::ModContext& context) {
+    ClearStatus(context);
+    if (!panelEnabled) return;
+
+    context.Hud().SetSongPanel(false);
+    panelEnabled = false;
+}
+
+void GameplayTelemetryHud::ClearStatus(Framework::ModContext& context) {
     attemptId = 0;
     if (!displayed) return;
 

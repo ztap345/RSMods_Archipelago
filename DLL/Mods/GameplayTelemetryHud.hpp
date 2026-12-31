@@ -24,7 +24,9 @@ private:
     };
 
     void Publish(Framework::ModContext& context, Display display);
+    void ClearStatus(Framework::ModContext& context);
 
+    bool panelEnabled = false;
     uint64_t attemptId = 0;
     std::chrono::steady_clock::time_point pendingSince{};
     std::optional<Display> displayed;

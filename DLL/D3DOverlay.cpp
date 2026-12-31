@@ -5,6 +5,7 @@
 #include "ImGuiFontManager.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cfloat>
 #include <cmath>
 #include <string>
@@ -20,9 +21,45 @@ namespace {
 		ImFont* font = nullptr;  // nullptr => ImGui default font
 		int size = 0;            // Requested size; font may be a nearby baked size drawn scaled
 		ImU32 color = 0;
+		Framework::SongPanelSlot panelSlot = Framework::SongPanelSlot::None;
 	};
 
 	std::vector<PreparedLine> g_prepared;
+
+	struct SongPanel {
+		struct Label {
+			const PreparedLine* line = nullptr;
+			ImFont* font = nullptr;
+			float size = 0.0f;
+		};
+
+		std::array<Label, Framework::kSongPanelSlots> labels{};
+		Framework::SongPanelItems items{};
+
+		void Draw(ImDrawList& drawList, ImVec2 display) const {
+			const auto layout = Framework::LayoutSongPanel(display.x, display.y, items);
+			const auto& box = layout.bounds;
+			if (box.width <= 0.0f) return;
+
+			const float right = box.left + box.width;
+			drawList.AddRectFilled({ box.left, box.top }, { right, box.top + box.height },
+				IM_COL32(19, 23, 30, 192), layout.radius);
+			if (layout.dividerY > 0.0f) {
+				const float inset = 14.0f * display.y / 1080.0f;
+				drawList.AddLine({ box.left + inset, layout.dividerY }, { right - inset, layout.dividerY },
+					IM_COL32(255, 255, 255, 72));
+			}
+
+			for (size_t i = 0; i < labels.size(); ++i) {
+				const auto& label = labels[i];
+				if (!label.line) continue;
+
+				const auto& item = layout.items[i];
+				drawList.AddText(label.font, label.size, { item.left, item.top },
+					label.line->color, label.line->text.c_str());
+			}
+		}
+	};
 
 	ImU32 ArgbToImU32(int argb) {
 		unsigned a = (argb >> 24) & 0xFF;
@@ -60,7 +97,8 @@ void GameOverlay::PrepareImGuiHud() {
 		const int size = e.snapshot.fontHeight > 0 ? e.snapshot.fontHeight : defaultSize;
 		ImFont* font = ImGuiHud::AcquireFont(face, size);
 		g_prepared.push_back(PreparedLine{
-			e.snapshot.text, e.anchor, e.snapshot.fontHeight, font, size, ArgbToImU32(e.snapshot.colorHex) });
+			e.snapshot.text, e.anchor, e.snapshot.fontHeight, font, size,
+			ArgbToImU32(e.snapshot.colorHex), e.panelSlot });
 	}
 
 	if (ImGuiHud::BuildAtlasIfDirty())
@@ -83,6 +121,8 @@ void GameOverlay::DrawImGuiHud() {
 	Framework::HudAnchor anchor{};
 	Framework::HudBand band{};
 	float cursorY = 0.0f;
+	SongPanel panel;
+	bool hasPanel = false;
 
 	for (const PreparedLine& line : g_prepared) {
 		if (!haveAnchor || line.anchor != anchor) {
@@ -99,6 +139,13 @@ void GameOverlay::DrawImGuiHud() {
 			: font->FontSize;
 
 		const ImVec2 extent = font->CalcTextSizeA(sizePx, FLT_MAX, 0.0f, line.text.c_str());
+		if (line.panelSlot != Framework::SongPanelSlot::None) {
+			const size_t slot = static_cast<size_t>(line.panelSlot);
+			panel.labels[slot] = { &line, font, sizePx };
+			panel.items[slot] = { 0.0f, 0.0f, extent.x, extent.y };
+			hasPanel = true;
+			continue;
+		}
 
 		float x = band.left;
 		if (band.align == Framework::HudAlign::Right)
@@ -125,4 +172,7 @@ void GameOverlay::DrawImGuiHud() {
 		if (!band.upward)
 			cursorY += step;
 	}
+
+	if (hasPanel)
+		panel.Draw(*dl, display);
 }

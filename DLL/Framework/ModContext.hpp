@@ -51,6 +51,10 @@ namespace Framework {
 		void Set(std::string_view id, HudPlacement placement, HudText snapshot) const {
 			hud.Set(mod, id, placement, std::move(snapshot));
 		}
+
+		void SetSongPanel(bool enabled) const {
+			hud.SetSongPanel(mod, enabled);
+		}
 	};
 
 	struct MenuBinder {

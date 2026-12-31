@@ -13,6 +13,7 @@ using Framework::HudArea;
 using Framework::HudBand;
 using Framework::HudAlign;
 using Framework::IMod;
+using Framework::SongPanelSlot;
 
 namespace {
 	// Owners are opaque keys the registry never dereferences, so fake distinct addresses stand in for mods.
@@ -84,6 +85,49 @@ TEST(HudRegistry, RemoveModIsOwnerScoped) {
 	hud.RemoveMod(Owner(1));
 	const auto snap = hud.SnapshotVisible();
 	EXPECT_TRUE(snap.size() == 1 && snap[0].owner == Owner(2)) << "RemoveMod is owner-scoped";
+}
+
+TEST(HudRegistry, SongPanelOnlyGroupsOptedInSlotsWhileRequested) {
+	HudRegistry hud;
+	hud.Set(Owner(1), "timer", { HudAnchor::TopRight, 0, SongPanelSlot::Timer }, Text(true, "0:42"));
+	hud.Set(Owner(2), "other", { HudAnchor::TopRight }, Text(true, "other"));
+	EXPECT_EQ(hud.SnapshotVisible().at(0).panelSlot, SongPanelSlot::None);
+
+	hud.SetSongPanel(Owner(3), true);
+	const auto grouped = hud.SnapshotVisible();
+	ASSERT_EQ(grouped.size(), 2u);
+	EXPECT_EQ(grouped[0].panelSlot, SongPanelSlot::Timer);
+	EXPECT_EQ(grouped[1].panelSlot, SongPanelSlot::None);
+
+	hud.SetSongPanel(Owner(3), false);
+	EXPECT_EQ(hud.SnapshotVisible().at(0).panelSlot, SongPanelSlot::None);
+	hud.SetSongPanel(Owner(3), true);
+	hud.RemoveMod(Owner(3));
+	const auto restored = hud.SnapshotVisible();
+	EXPECT_EQ(restored.at(0).panelSlot, SongPanelSlot::None);
+	EXPECT_EQ(restored.at(0).anchor, HudAnchor::TopRight);
+}
+
+TEST(HudRegistry, SongPanelCentersVisibleRowsOnRightEdge) {
+	Framework::SongPanelItems items{};
+	EXPECT_EQ(Framework::LayoutSongPanel(1920, 1080, items).bounds.width, 0);
+
+	items[2] = { 0, 0, 110, 20 };
+	const auto single = Framework::LayoutSongPanel(1920, 1080, items);
+	EXPECT_EQ(single.items[2].top, 530);
+	EXPECT_EQ(single.dividerY, 0);
+
+	items[0] = { 0, 0, 50, 20 };
+	items[1] = { 0, 0, 70, 20 };
+	items[3] = { 0, 0, 200, 20 };
+	const auto full = Framework::LayoutSongPanel(2560, 1080, items);
+	EXPECT_EQ(full.bounds.left + full.bounds.width, 2540);
+	EXPECT_EQ(full.bounds.top + full.bounds.height / 2, 540);
+	EXPECT_EQ(full.items[0].top, full.items[1].top);
+	EXPECT_LT(full.items[0].left + 50, full.items[1].left);
+	EXPECT_LT(full.items[0].top + 20, full.dividerY);
+	EXPECT_LT(full.dividerY, full.items[2].top);
+	EXPECT_LT(full.items[2].top + 20, full.items[3].top);
 }
 
 // Full-display bands match the old overlay's LONG-truncated formulas exactly.

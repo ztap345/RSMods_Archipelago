@@ -75,7 +75,8 @@ void ShowSongTimerMod::OnSongTick(ModContext& c) {
 }
 
 namespace {
-	constexpr Framework::HudSlot kTimerSlot{ "song-timer", { Framework::HudAnchor::TopRight } };
+	constexpr Framework::HudSlot kTimerSlot{ "song-timer",
+		{ Framework::HudAnchor::TopRight, 0, Framework::SongPanelSlot::Timer } };
 }
 
 // Publish the current snapshot to the shared HUD.

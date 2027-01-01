@@ -422,10 +422,19 @@
     <ClCompile Include="Mods\BassDetectionThresholdMod.cpp">
       <Filter>Mods</Filter>
     </ClCompile>
+    <ClCompile Include="Mods\WaitOnMissedNotesMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\PickupWorker.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
     <ClCompile Include="Mods\ScoreAttackReturnMod.cpp">
       <Filter>Mods</Filter>
     </ClCompile>
     <ClCompile Include="Mods\GuitarcadeTunerSkipMod.cpp">
+      <Filter>Mods</Filter>
+    </ClCompile>
+    <ClCompile Include="Mods\UnlockBonusSongsMod.cpp">
       <Filter>Mods</Filter>
     </ClCompile>
     <ClCompile Include="MemUtil.cpp">
@@ -479,10 +488,7 @@
     <ClCompile Include="CC\Effects\ChangeToToneSlot.cpp">
       <Filter>CrowdControl\Effects</Filter>
     </ClCompile>
-    <ClCompile Include="CC\Effects\KillGuitarVolumeEffect.cpp">
-      <Filter>CrowdControl\Effects</Filter>
-    </ClCompile>
-    <ClCompile Include="CC\Effects\KillMusicVolumeEffect.cpp">
+    <ClCompile Include="CC\Effects\KillVolumeEffect.cpp">
       <Filter>CrowdControl\Effects</Filter>
     </ClCompile>
     <ClCompile Include="ObjectUtil.cpp">
@@ -491,10 +497,7 @@
     <ClCompile Include="CC\Effects\ShuffleTonesEffect.cpp">
       <Filter>CrowdControl\Effects</Filter>
     </ClCompile>
-    <ClCompile Include="CC\Effects\SmallNoteheadEffect.cpp">
-      <Filter>CrowdControl\Effects</Filter>
-    </ClCompile>
-    <ClCompile Include="CC\Effects\BigNoteheadEffect.cpp">
+    <ClCompile Include="CC\Effects\NoteheadScaleEffect.cpp">
       <Filter>CrowdControl\Effects</Filter>
     </ClCompile>
     <ClCompile Include="CC\Effects\InvertedStringsEffect.cpp">
@@ -683,6 +686,36 @@
     <ClInclude Include="DetectionAccuracyPolicy.hpp">
       <Filter>Main Headers</Filter>
     </ClInclude>
+    <ClInclude Include="WaitOnMissedNotesPolicy.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="PickupCaptureRing.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="PickupGhostChart.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="PickupNoteSegmenter.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="PickupSession.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="PickupSongNotes.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="PickupTrainingFile.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="PickupPositionModel.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="PickupAutoSwitch.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="PickupSessionProfile.hpp">
+      <Filter>Main Headers</Filter>
+    </ClInclude>
     <ClInclude Include="DetectionSitePatch.hpp">
       <Filter>Main Headers</Filter>
     </ClInclude>
@@ -851,7 +884,7 @@
     <ClInclude Include="Lib\Detours\detours.h">
       <Filter>Main Headers\Detours</Filter>
     </ClInclude>
-    <ClInclude Include="CC\Effects\BigNoteheadEffect.hpp">
+    <ClInclude Include="CC\Effects\NoteheadScaleEffect.hpp">
       <Filter>CrowdControl\Effects\EffectHeaders</Filter>
     </ClInclude>
     <ClInclude Include="CC\Effects\ChangeToToneSlot.hpp">
@@ -866,19 +899,13 @@
     <ClInclude Include="CC\Effects\InvertedStringsEffect.hpp">
       <Filter>CrowdControl\Effects\EffectHeaders</Filter>
     </ClInclude>
-    <ClInclude Include="CC\Effects\KillGuitarVolumeEffect.hpp">
-      <Filter>CrowdControl\Effects\EffectHeaders</Filter>
-    </ClInclude>
-    <ClInclude Include="CC\Effects\KillMusicVolumeEffect.hpp">
+    <ClInclude Include="CC\Effects\KillVolumeEffect.hpp">
       <Filter>CrowdControl\Effects\EffectHeaders</Filter>
     </ClInclude>
     <ClInclude Include="CC\Effects\RemoveNotesEffect.hpp">
       <Filter>CrowdControl\Effects\EffectHeaders</Filter>
     </ClInclude>
     <ClInclude Include="CC\Effects\ShuffleTonesEffect.hpp">
-      <Filter>CrowdControl\Effects\EffectHeaders</Filter>
-    </ClInclude>
-    <ClInclude Include="CC\Effects\SmallNoteheadEffect.hpp">
       <Filter>CrowdControl\Effects\EffectHeaders</Filter>
     </ClInclude>
     <ClInclude Include="CC\Effects\SolidNotesEffect.hpp">
@@ -1087,6 +1114,9 @@
     <ClInclude Include="Mods\MidiAsyncQueue.hpp">
       <Filter>Mods\Headers</Filter>
     </ClInclude>
+    <ClInclude Include="Mods\WhammyPitch.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
     <ClInclude Include="Mods\MidiRouting.hpp">
       <Filter>Mods\Headers</Filter>
     </ClInclude>
@@ -1291,6 +1321,12 @@
     <ClInclude Include="Mods\BassDetectionThresholdMod.hpp">
       <Filter>Mods\Headers</Filter>
     </ClInclude>
+    <ClInclude Include="Mods\WaitOnMissedNotesMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\PickupWorker.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
     <ClInclude Include="Mods\ScoreAttackReturnMod.hpp">
       <Filter>Mods\Headers</Filter>
     </ClInclude>
@@ -1298,6 +1334,9 @@
       <Filter>Mods\Headers</Filter>
     </ClInclude>
     <ClInclude Include="Mods\GuitarcadeTunerSkipMod.hpp">
+      <Filter>Mods\Headers</Filter>
+    </ClInclude>
+    <ClInclude Include="Mods\UnlockBonusSongsMod.hpp">
       <Filter>Mods\Headers</Filter>
     </ClInclude>
     <ClInclude Include="Mods\SongDatesOfficial.inc">
@@ -1563,7 +1602,13 @@
     <ClInclude Include="GameReads\SongSessionReads.hpp">
       <Filter>Game Reads</Filter>
     </ClInclude>
+    <ClInclude Include="GameReads\MissedNoteReads.hpp">
+      <Filter>Game Reads</Filter>
+    </ClInclude>
     <ClInclude Include="GameReads\SongTuningReads.hpp">
+      <Filter>Game Reads</Filter>
+    </ClInclude>
+    <ClInclude Include="GameReads\ChartNoteReads.hpp">
       <Filter>Game Reads</Filter>
     </ClInclude>
     <ClInclude Include="GameFolderPath.hpp">

@@ -81,6 +81,8 @@ namespace InstrumentPolicy {
 		int holdMs = static_cast<int>(NoiseGatePolicy::kDefaultHoldMs);
 		int gapDb = static_cast<int>(NoiseGatePolicy::kDefaultGapDb);
 		std::array<PositionResult, 5> positions{};
+		// Names the instrument in RSMods.pickup-training.ini. 0 until AssignIds gives it one; never reused.
+		std::uint32_t id = 0;
 	};
 
 	inline void ResetGate(Instrument& instrument) noexcept {
@@ -93,6 +95,8 @@ namespace InstrumentPolicy {
 	struct ProfileFile {
 		std::vector<Instrument> instruments;
 		std::size_t selected = 0;
+		// The next id AssignIds or AddInstrument hands out; it only grows, so a deleted instrument's id stays retired.
+		std::uint32_t nextId = 1;
 	};
 
 	enum class CalibrationStage : std::uint32_t { Idle, Measuring, Publishing, Ready, Captured };
@@ -282,11 +286,14 @@ namespace InstrumentPolicy {
 		ProfileFile file = source;
 		Normalize(file);
 		std::string text = "schema=1\nselected=" + std::to_string(file.selected)
-			+ "\ncount=" + std::to_string(file.instruments.size()) + "\n";
+			+ "\ncount=" + std::to_string(file.instruments.size())
+			+ "\nnextId=" + std::to_string(file.nextId) + "\n";
 		for (std::size_t i = 0; i < file.instruments.size(); ++i) {
 			const auto& instrument = file.instruments[i];
 			const std::string prefix = "instrument." + std::to_string(i) + ".";
 			text += prefix + "name=" + EncodeValue(instrument.name) + "\n";
+			if (instrument.id)
+				text += prefix + "id=" + std::to_string(instrument.id) + "\n";
 			text += prefix + "type=" + std::to_string(static_cast<int>(instrument.type)) + "\n";
 			text += prefix + "strings=" + std::to_string(instrument.strings) + "\n";
 			text += prefix + "switch=" + std::to_string(static_cast<int>(instrument.pickupSwitch)) + "\n";
@@ -368,6 +375,8 @@ namespace InstrumentPolicy {
 
 		ProfileFile parsed{};
 		parsed.selected = static_cast<std::size_t>(selected);
+		std::uint32_t nextId = 0;
+		parsed.nextId = integer("nextId", nextId) && nextId > 0 ? nextId : 1;
 		parsed.instruments.resize(static_cast<std::size_t>(count));
 		for (int i = 0; i < count; ++i) {
 			auto& instrument = parsed.instruments[static_cast<std::size_t>(i)];
@@ -448,6 +457,13 @@ namespace InstrumentPolicy {
 					return false;
 				result.hasTrim = hasTrim != 0;
 			}
+			// Ids are optional: a missing, damaged or repeated one reads as 0 and AssignIds replaces it.
+			std::uint32_t id = 0;
+			const bool hasId = integer(prefix + "id", id) && id > 0;
+			const bool repeated = std::any_of(parsed.instruments.begin(), parsed.instruments.begin() + i,
+				[&](const Instrument& earlier) { return earlier.id == id; });
+			if (hasId && !repeated)
+				instrument.id = id;
 		}
 		output = std::move(parsed);
 		return true;
@@ -469,10 +485,27 @@ namespace InstrumentPolicy {
 			file.selected = file.selected == 0 ? file.instruments.size() - 1 : file.selected - 1;
 	}
 
+	// Gives every instrument without an id a new one, at or above firstFree. The caller passes the ids the training
+	// file already uses there, so an instrument that arrives without an id never inherits another one's training.
+	inline void AssignIds(ProfileFile& file, std::uint32_t firstFree) noexcept {
+		std::uint32_t next = (std::max)(file.nextId, firstFree);
+		for (const auto& instrument : file.instruments)
+			next = (std::max)(next, instrument.id + 1);
+
+		for (auto& instrument : file.instruments) {
+			if (!instrument.id)
+				instrument.id = next++;
+		}
+
+		file.nextId = next;
+	}
+
 	inline bool AddInstrument(ProfileFile& file) {
 		if (file.instruments.size() >= kMaximumProfiles)
 			return false;
+		AssignIds(file, 1);
 		Instrument instrument{};
+		instrument.id = file.nextId++;
 		instrument.name = "Instrument " + std::to_string(file.instruments.size() + 1);
 		file.instruments.push_back(std::move(instrument));
 		file.selected = file.instruments.size() - 1;
@@ -488,6 +521,16 @@ namespace InstrumentPolicy {
 		return true;
 	}
 
+	// Three-way keeps Neck, Middle and Bridge first, then the hidden combinations.
+	inline constexpr std::array<std::size_t, 5> kThreeWayPhysical{ 0, 2, 4, 1, 3 };
+
+	// The pickup a calibration slot holds on this switch, as a five-way position: 0 neck, 1 neck and middle, 2 middle,
+	// 3 bridge and middle, 4 bridge. Pickup training is stored by this position, so it follows SetSwitch's reorder.
+	inline std::size_t PhysicalPosition(SwitchType pickupSwitch, std::size_t slot) noexcept {
+		slot = (std::min)(slot, kThreeWayPhysical.size() - 1);
+		return pickupSwitch == SwitchType::ThreeWay ? kThreeWayPhysical[slot] : slot;
+	}
+
 	inline void SetSwitch(Instrument& instrument, SwitchType pickupSwitch) noexcept {
 		if (instrument.pickupSwitch == pickupSwitch)
 			return;
@@ -498,10 +541,8 @@ namespace InstrumentPolicy {
 			return;
 		}
 
-		// Three-way keeps Neck, Middle and Bridge first, then the hidden combinations.
-		constexpr std::array<std::size_t, 5> toThree{ 0, 2, 4, 1, 3 };
 		constexpr std::array<std::size_t, 5> toFive{ 0, 3, 1, 4, 2 };
-		const auto& order = pickupSwitch == SwitchType::ThreeWay ? toThree : toFive;
+		const auto& order = pickupSwitch == SwitchType::ThreeWay ? kThreeWayPhysical : toFive;
 		const auto saved = instrument.positions;
 		for (std::size_t i = 0; i < order.size(); ++i)
 			instrument.positions[i] = saved[order[i]];

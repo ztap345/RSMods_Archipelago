@@ -1,5 +1,29 @@
 [
   {
+    "key": "UnlockBonusSongs",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "UnlockBonusSongs"
+    },
+    "type": "Bool",
+    "default": "on",
+    "label": "Unlock Bonus & Uplay Songs",
+    "hint": "Unlocks the 9 mission-locked bonus songs and the Uplay reward song in all song lists without modifying your save profile.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "UnlockBonusSongsMod",
+    "entry": "UnlockBonusSongs",
+    "heading": "Songs & Profiles",
+    "entryTitle": "Unlock Bonus & Uplay Songs"
+  },
+  {
     "key": "SkipGuitarcadeTuner",
     "ini": {
       "section": "Toggle Switches",
@@ -276,6 +300,30 @@
     "entryTitle": null
   },
   {
+    "key": "WaitOnMissedNotes",
+    "ini": {
+      "section": "Toggle Switches",
+      "name": "WaitOnMissedNotes"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Wait on Missed Notes",
+    "hint": "In Learn a Song and Riff Repeater, the song stops on a note you miss and goes on when you play it, the way the lessons wait. The miss still counts in your accuracy. Pausing ends the wait.",
+    "category": "Toggle Switches",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "WaitOnMissedNotesMod",
+    "entry": "WaitOnMissedNotes",
+    "heading": "Practice",
+    "entryTitle": "Wait on Missed Notes"
+  },
+  {
     "key": "BassDetectionThresholdEnabled",
     "ini": {
       "section": "Toggle Switches",
@@ -502,8 +550,8 @@
     },
     "type": "Bool",
     "default": "off",
-    "label": "Fix Clamped Input Gain",
-    "hint": "Restore the default input gain at startup if calibration stored the maximum.\nKeeps the gain you chose with the in-game input gain override.",
+    "label": "Reset Clamped +10 dB Input Gain",
+    "hint": "Resets a +10 dB calibrated input gain back to default (-1.2 dB) at startup when the in-game override is off.\nOnly enable this if calibration got stuck clipping at maximum gain. Leave off if your guitar or interface legitimately calibrates to +10 dB, or your tone will sound quiet on every launch.",
     "category": "Mod Settings",
     "min": null,
     "max": null,
@@ -516,7 +564,7 @@
     "mod": "InputGainMod",
     "entry": "FixClampedInputGain",
     "heading": "Audio",
-    "entryTitle": "Fix Clamped Input Gain"
+    "entryTitle": "Reset Clamped +10 dB Input Gain"
   },
   {
     "key": "SongDatesEnabled",
@@ -3734,7 +3782,7 @@
     },
     "type": "Bool",
     "default": "off",
-    "label": "Toggle Loft",
+    "label": "Toggle loft off",
     "hint": "Disables the game background, amps and noise-reactive speaker rings.\nBest used with Venue Mode off (setting in game).\nUsed by a lot of Rocksmith streamers to make it easy to Luma Key out the game background.\nThe player just sees an all-black background when this is enabled.\nOptions for turning the loft off only when in a song, when the game first starts up, or on a key press.",
     "category": "Toggle Switches",
     "min": null,
@@ -3748,7 +3796,7 @@
     "mod": "LoftMod",
     "entry": "ToggleLoftEnabled",
     "heading": "Highway & Scenery",
-    "entryTitle": "Toggle Loft"
+    "entryTitle": "Toggle loft off"
   },
   {
     "key": "ToggleLoftWhen",
@@ -3758,7 +3806,7 @@
     },
     "type": "Enum",
     "default": "manual",
-    "label": "Toggle Loft Mode",
+    "label": "Toggle loft off mode",
     "hint": "Turn the loft off via hotkey, as soon as the game starts up, or only when in a song.",
     "category": "Toggle Switches",
     "min": null,
@@ -3789,7 +3837,7 @@
     },
     "type": "Key",
     "default": "T",
-    "label": "Toggle Loft",
+    "label": "Toggle loft off",
     "hint": "",
     "category": "Keybinds",
     "min": null,
@@ -5039,6 +5087,84 @@
     "entry": "CalibrationModEnabled",
     "heading": "Audio",
     "entryTitle": "Measured Input Calibration"
+  },
+  {
+    "key": "CalibrationInputTrimEnabled",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "CalibrationInputTrimEnabled"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Calibration Input Trim",
+    "hint": "Applies a relative digital trim after calibration so hot or quiet instruments sit near -18 dBFS.",
+    "category": "Mod Settings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "CalibrationModEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "CalibrationMod",
+    "entry": "CalibrationModEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "CalibrationPickupAuto",
+    "ini": {
+      "section": "Mod Settings",
+      "name": "CalibrationPickupAuto"
+    },
+    "type": "Bool",
+    "default": "off",
+    "label": "Automatic Pickup Switching",
+    "hint": "Guitar, 2022 game: in songs, follows the pickup you play on from the charted notes and moves the instrument panel's position with it. Unlocks once every trained position has 30 calibration notes or 3 songs played on it by hand. Never writes the game profile.",
+    "category": "Mod Settings",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": {
+      "key": "CalibrationModEnabled",
+      "equals": "on"
+    },
+    "editor": null,
+    "editedBy": null,
+    "mod": "CalibrationMod",
+    "entry": "CalibrationModEnabled",
+    "heading": null,
+    "entryTitle": null
+  },
+  {
+    "key": "CalibrationPickupChipKey",
+    "ini": {
+      "section": "Keybinds",
+      "name": "CalibrationPickupChipKey"
+    },
+    "type": "Key",
+    "default": "K",
+    "label": "Show Pickup Switching",
+    "hint": "",
+    "category": "Keybinds",
+    "min": null,
+    "max": null,
+    "scale": null,
+    "choices": [],
+    "choicesSource": null,
+    "visibleWhen": null,
+    "editor": null,
+    "editedBy": null,
+    "mod": "CalibrationMod",
+    "entry": "CalibrationModEnabled",
+    "heading": null,
+    "entryTitle": null
   },
   {
     "key": "CalibrationNoiseFloorOffsetDb",

@@ -17,6 +17,8 @@ namespace {
 		kPeakSecondInterval, kBassThresholdConstant, kBassThresholdPrecisionRead,
 		kBassThresholdHistoryRead, kBassThresholdCalibrationRead,
 		kStaticDataRoot, kInternString, kInternedStringRelease, kJsonSetString,
+		kLockedSongKeysBranch,
+		kLasGameTickSlot, kLasGameTick, kDispatchGameFlags, kOnsetNote, kMissedBeatStore, kNoteRatingChordRead,
 	};
 }
 

@@ -3,6 +3,8 @@
 #include "../Framework/Framework.hpp"
 #include "../MemUtil.hpp"
 #include "../InstrumentPolicy.hpp"
+#include "../PickupTrainingFile.hpp"
+#include "PickupWorker.hpp"
 
 #include <array>
 #include <atomic>
@@ -28,9 +30,14 @@ public:
 	void OnSongExit(Framework::ModContext& c) override;
 	void OnSettingsChanged(Framework::ModContext& c) override;
 	void OnTick(Framework::ModContext& c) override;
+	void OnMenuTick(Framework::ModContext& c) override;
 	static bool OverlayVisible() noexcept;
 	static bool InstrumentPanelVisible() noexcept;
 	static bool InstrumentPanelWantsInput() noexcept;
+	static bool PickupChipVisible() noexcept;
+
+private:
+	static bool InstrumentPanelShown() noexcept;
 
 private:
 	bool InstallHooks();
@@ -53,6 +60,18 @@ private:
 	std::string resultInstrumentName_;
 	std::string resultInstrumentPosition_;
 	void LoadInstruments();
+	void LoadPickupTraining();
+	void AssignInstrumentIds();
+	void StartPickupWorker();
+	void BeginGhostTraining();
+	void PublishPickupSong();
+	void ApplyPickupAutoRequest();
+	void DrawPickupChip();
+	const std::string& PickupChipStatus(const PickupWorker::ProgressView& view, const InstrumentPolicy::Instrument& instrument);
+	std::uint64_t pickupChipKey_ = ~0ull;
+	std::string pickupChipStatus_;
+	void PublishPickupConfig() noexcept;
+	void ApplyPickupDecision();
 	void SaveInstruments();
 	void MarkInstrumentsDirty();
 	void FlushInstruments(bool now);
@@ -66,6 +85,17 @@ private:
 	bool instrumentRenameFocus_ = false;
 	std::array<char, InstrumentPolicy::kMaximumNameBytes + 1> instrumentName_{};
 	InstrumentPolicy::ProfileFile instruments_ = InstrumentPolicy::DefaultFile();
+	std::filesystem::path pickupTrainingFile_;
+	// False when the file was refused at boot, so it is never written over.
+	bool pickupTrainingWritable_ = true;
+	PickupTrainingFile::TrainingFile pickupTraining_;
+	PickupWorker pickupWorker_;
+	// Render thread: the position Auto set and nothing has changed since, so notes on it label no rows.
+	bool pickupAutoChosen_ = false;
+	std::size_t pickupPublishedPosition_ = 0;
+	std::uint32_t pickupPublishedInstrument_ = 0;
+	std::size_t pickupManualPosition_ = 0;
+	std::uint32_t pickupTrainingSaves_ = 0;
 	std::size_t instrumentPosition_ = 4;
 	static constexpr std::size_t kInterfaceLineCapacity = 128;
 	std::array<std::array<std::atomic<char>, kInterfaceLineCapacity>, 2> playerInputLines_{};

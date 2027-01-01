@@ -530,3 +530,45 @@ TEST(InstrumentPolicy, PiezoFileFormat) {
 	EXPECT_TRUE(std::string(InstrumentPolicy::PickupName(rewritten.instruments[0])) == "Piezo")
 		<< "piezo is named Piezo in the panel";
 }
+
+// Ids name instruments in the pickup training file, so they survive a save, never repeat, and are never reused.
+TEST(InstrumentPolicy, InstrumentIdsRoundTripAndAreNeverReused) {
+	auto file = InstrumentPolicy::DefaultFile();
+	InstrumentPolicy::AssignIds(file, 1);
+	ASSERT_TRUE(InstrumentPolicy::AddInstrument(file));
+	ASSERT_TRUE(InstrumentPolicy::AddInstrument(file));
+	EXPECT_EQ(file.instruments[0].id, 1u);
+	EXPECT_EQ(file.instruments[1].id, 2u);
+	EXPECT_EQ(file.instruments[2].id, 3u);
+
+	ASSERT_TRUE(InstrumentPolicy::DeleteSelected(file));
+	ASSERT_TRUE(InstrumentPolicy::AddInstrument(file));
+	EXPECT_EQ(file.instruments[2].id, 4u) << "a deleted instrument's id stays retired";
+
+	InstrumentPolicy::ProfileFile parsed{};
+	ASSERT_TRUE(InstrumentPolicy::Parse(InstrumentPolicy::Serialize(file), parsed));
+	EXPECT_EQ(parsed.nextId, 5u);
+	EXPECT_EQ(parsed.instruments[2].id, 4u);
+	EXPECT_EQ(InstrumentPolicy::Serialize(parsed), InstrumentPolicy::Serialize(file));
+}
+
+// A file from before ids, or with a repeated id, gets new ones above every id the training file uses.
+TEST(InstrumentPolicy, MissingOrRepeatedIdsGetFreshOnes) {
+	auto source = SampleSource();
+	source.instruments.push_back(source.instruments.front());
+	std::string text = InstrumentPolicy::Serialize(source);
+	ASSERT_EQ(text.find(".id="), std::string::npos);
+
+	InstrumentPolicy::ProfileFile parsed{};
+	ASSERT_TRUE(InstrumentPolicy::Parse(text, parsed));
+	EXPECT_EQ(parsed.instruments[0].id, 0u);
+	InstrumentPolicy::AssignIds(parsed, 7);
+	EXPECT_EQ(parsed.instruments[0].id, 7u);
+	EXPECT_EQ(parsed.instruments[1].id, 8u);
+	EXPECT_EQ(parsed.nextId, 9u);
+
+	parsed.instruments[1].id = 7;
+	ASSERT_TRUE(InstrumentPolicy::Parse(InstrumentPolicy::Serialize(parsed), parsed));
+	EXPECT_EQ(parsed.instruments[0].id, 7u);
+	EXPECT_EQ(parsed.instruments[1].id, 0u) << "the repeated id is dropped";
+}

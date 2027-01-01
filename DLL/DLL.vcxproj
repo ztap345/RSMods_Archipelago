@@ -82,7 +82,7 @@
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../stdafx.h</PrecompiledHeaderFile>
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../stdafx.h</PrecompiledHeaderFile>
     </ClCompile>
-    <ClCompile Include="CC\Effects\BigNoteheadEffect.cpp">
+    <ClCompile Include="CC\Effects\NoteheadScaleEffect.cpp">
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../../stdafx.h</PrecompiledHeaderFile>
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../../stdafx.h</PrecompiledHeaderFile>
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../../stdafx.h</PrecompiledHeaderFile>
@@ -480,6 +480,12 @@
     <ClCompile Include="Mods\BassDetectionThresholdMod.cpp">
       <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
     </ClCompile>
+    <ClCompile Include="Mods\WaitOnMissedNotesMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
+    <ClCompile Include="Mods\PickupWorker.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
     <ClCompile Include="Mods\DetectionTweakerMod.cpp">
       <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
     </ClCompile>
@@ -504,13 +510,11 @@
     <ClCompile Include="Mods\GuitarcadeTunerSkipMod.cpp">
       <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
     </ClCompile>
+    <ClCompile Include="Mods\UnlockBonusSongsMod.cpp">
+      <PrecompiledHeaderFile>../stdafx.h</PrecompiledHeaderFile>
+    </ClCompile>
     <ClCompile Include="ObjectUtil.cpp" />
     <ClCompile Include="CC\Effects\ShuffleTonesEffect.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="CC\Effects\SmallNoteheadEffect.cpp">
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../../stdafx.h</PrecompiledHeaderFile>
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../../stdafx.h</PrecompiledHeaderFile>
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../../stdafx.h</PrecompiledHeaderFile>
@@ -594,7 +598,7 @@
     <ClInclude Include="CC\CCStructs.hpp" />
     <ClInclude Include="CC\ControlServerStartupPolicy.hpp" />
     <ClInclude Include="CC\ControlServerWait.hpp" />
-    <ClInclude Include="CC\Effects\BigNoteheadEffect.hpp" />
+    <ClInclude Include="CC\Effects\NoteheadScaleEffect.hpp" />
     <ClInclude Include="CC\CCEffect.hpp" />
     <ClInclude Include="CC\ControlServer.hpp" />
     <ClInclude Include="CC\Effects\ChangeToToneSlot.hpp" />
@@ -633,8 +637,7 @@
     <ClInclude Include="CC\Effects\RainbowStringsEffect.hpp" />
     <ClInclude Include="CC\Effects\SolidNotesEffect.hpp" />
     <ClInclude Include="CC\Effects\TransparentNotesEffect.hpp" />
-    <ClInclude Include="CC\Effects\KillGuitarVolumeEffect.hpp" />
-    <ClInclude Include="CC\Effects\KillMusicVolumeEffect.hpp" />
+    <ClInclude Include="CC\Effects\KillVolumeEffect.hpp" />
     <ClInclude Include="CC\Effects\HighwayScrollSpeedEffect.hpp" />
     <ClInclude Include="D3DInfo.h" />
     <ClInclude Include="D3DOverlay.hpp" />
@@ -660,7 +663,9 @@
     <ClInclude Include="GameReads\SongRowReads.hpp" />
     <ClInclude Include="GameReads\GameplayTelemetryReads.hpp" />
     <ClInclude Include="GameReads\SongSessionReads.hpp" />
+    <ClInclude Include="GameReads\MissedNoteReads.hpp" />
     <ClInclude Include="GameReads\SongTuningReads.hpp" />
+    <ClInclude Include="GameReads\ChartNoteReads.hpp" />
     <ClInclude Include="GameFolderPath.hpp" />
     <ClInclude Include="Utf8.hpp" />
     <ClInclude Include="MidiPedal.h" />
@@ -739,6 +744,7 @@
     <ClInclude Include="Mods\MidiAsyncQueue.hpp" />
     <ClInclude Include="Mods\MidiRouting.hpp" />
     <ClInclude Include="Mods\MidiTuning.hpp" />
+    <ClInclude Include="Mods\WhammyPitch.hpp" />
     <ClInclude Include="Mods\MidiMod.hpp" />
     <ClInclude Include="Mods\NonStopPlayTimerMod.hpp" />
     <ClInclude Include="Mods\RainbowNotesMod.hpp" />
@@ -805,9 +811,12 @@
     <ClInclude Include="Mods\TuningSortMod.hpp" />
     <ClInclude Include="Mods\TunerPitchFixMod.hpp" />
     <ClInclude Include="Mods\BassDetectionThresholdMod.hpp" />
+    <ClInclude Include="Mods\WaitOnMissedNotesMod.hpp" />
+    <ClInclude Include="Mods\PickupWorker.hpp" />
     <ClInclude Include="Mods\ScoreAttackReturnMod.hpp" />
     <ClInclude Include="Mods\OfficialSongs.hpp" />
     <ClInclude Include="Mods\GuitarcadeTunerSkipMod.hpp" />
+    <ClInclude Include="Mods\UnlockBonusSongsMod.hpp" />
     <ClInclude Include="Mods\SongDatesOfficial.inc" />
     <ClInclude Include="Framework\GamePhase.hpp" />
     <ClInclude Include="Framework\CommandCollisionDiagnostics.hpp" />
@@ -858,7 +867,6 @@
     <ClInclude Include="NoteData.h" />
     <ClInclude Include="ObjectUtil.hpp" />
     <ClInclude Include="CC\Effects\ShuffleTonesEffect.hpp" />
-    <ClInclude Include="CC\Effects\SmallNoteheadEffect.hpp" />
     <ClInclude Include="QualityOfLife.hpp" />
     <ClInclude Include="Resolution.h" />
     <ClInclude Include="RSColor.h" />
@@ -894,12 +902,7 @@
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../../stdafx.h</PrecompiledHeaderFile>
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../../stdafx.h</PrecompiledHeaderFile>
     </ClCompile>
-    <ClCompile Include="CC\Effects\KillGuitarVolumeEffect.cpp">
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../../stdafx.h</PrecompiledHeaderFile>
-      <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../../stdafx.h</PrecompiledHeaderFile>
-    </ClCompile>
-    <ClCompile Include="CC\Effects\KillMusicVolumeEffect.cpp">
+    <ClCompile Include="CC\Effects\KillVolumeEffect.cpp">
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">../../stdafx.h</PrecompiledHeaderFile>
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Debug with Wwise Logging|Win32'">../../stdafx.h</PrecompiledHeaderFile>
       <PrecompiledHeaderFile Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">../../stdafx.h</PrecompiledHeaderFile>
@@ -983,6 +986,16 @@
     <ClInclude Include="TuningLabelPolicy.hpp" />
     <ClInclude Include="NonStopPlayLengthPolicy.hpp" />
     <ClInclude Include="DetectionAccuracyPolicy.hpp" />
+    <ClInclude Include="WaitOnMissedNotesPolicy.hpp" />
+    <ClInclude Include="PickupCaptureRing.hpp" />
+    <ClInclude Include="PickupGhostChart.hpp" />
+    <ClInclude Include="PickupNoteSegmenter.hpp" />
+    <ClInclude Include="PickupSession.hpp" />
+    <ClInclude Include="PickupSongNotes.hpp" />
+    <ClInclude Include="PickupTrainingFile.hpp" />
+    <ClInclude Include="PickupPositionModel.hpp" />
+    <ClInclude Include="PickupAutoSwitch.hpp" />
+    <ClInclude Include="PickupSessionProfile.hpp" />
     <ClInclude Include="DetectionSitePatch.hpp" />
     <ClInclude Include="TuningPromptPolicy.hpp" />
     <ClInclude Include="MemUtil.hpp" />

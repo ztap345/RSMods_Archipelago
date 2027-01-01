@@ -62,6 +62,10 @@ namespace LnpSites {
 	// resolver (player in ECX), the RTPC writer (string in EAX, float on the stack), and the
 	// detector chain root +0x10/+0x14 -> +0x4 DSP whose +0xCE8 float is the live level.
 	inline constexpr Span kGateProfileFloatReader = { 0x462020, "55 8B EC 83 EC 08 A1 @F614CC 53 56 57 50 8B" };
+	// The profile float writer (cdecl player, key, float) and the input RTPC updater (cdecl player, gain, floor)
+	// the saved-instrument apply calls; same bodies as the 2022 functions at 0x00862530 and 0x00589B60.
+	inline constexpr Span kGateProfileFloatWriter = { 0x462570, "55 8B EC 83 E4 C0 83 EC 34 A1 @F614CC 53 56 57 50 8B 45 08 8D 7C 24 3C" };
+	inline constexpr Span kGateInputRtpcs = { 0x18B2F0, "55 8B EC 83 EC 38 A1 @E5C240 33 C5 89 45 F8 8B 45 08 56 83 F8 05" };
 	inline constexpr Span kGateGuitarClass = { 0x195620, "55 8B EC 83 E4 F8 83 EC 1C A1 @E5C240 33 C4" };
 	inline constexpr Span kGateRtpcWriter = { 0x3CF5C0, "55 8B EC 51 57 8B F8 A1 @F58654 85 C0 0F 84" };
 	inline constexpr Span kGateDetectorChain = { 0x0EA5B2, "A1 @F6057C 8B 40 10 EB 0E 83 F9 02 75 E5 8B 0D @F6057C 8B 41 14 85 C0 74 D8 8B 40 04" };
@@ -251,4 +255,15 @@ namespace LnpSites {
 	inline constexpr Span kInternString = { 0x47CB80, "55 8B EC 83 E4 F8 83 EC 1C A1 @E5C240 33 C4 89 44 24 18 53 8B 5D 08 8D 44 24 04 56 89 44 24 18 8D 54 24 18 8B C1 57 89 54 24 20 8D 70 01" };
 	inline constexpr Span kInternedStringRelease = { 0x47CAE0, "80 3D @EE25FB 00 57 74 63 8B 3D @F59150 57" };
 	inline constexpr Span kJsonSetString = { 0x482E60, "55 8B EC 56 33 C0 50 6A 0C E8 72 63 07 00 8B F0 83 C4 08 85 F6 74 1D 8B 4D 10 8D 46 08 50 C7 46 04 00 00 00 00 C7 06 @DDA298 E8 F0 9C FF FF 8B CE EB 02 33 C9 89 0F" };
+
+	// PrizeManager::GetLockedSongKeyNames early-exit check (cmp byte ptr [edi+0x68], 0; jne epilogue).
+	inline constexpr Span kLockedSongKeysBranch = { 0x110BAE, "80 7F 68 00 0F 85 1E 04 00 00" };
+
+	// The same wait on missed notes sites as the SeptSites spans of these names.
+	inline constexpr Span kLasGameTickSlot = { 0xDB4A08, "@2240A0" };
+	inline constexpr Span kLasGameTick = { 0x2240A0, "55 8B EC 83 E4 F8 83 EC 44 A1 @E5C240 33 C4 89 44 24 40 53 56 57" };
+	inline constexpr Span kDispatchGameFlags = { 0x3DEA30, "55 8B EC 83 EC 0C 53 56 57 8B 3D @F6054C 8B F1 C7 45 F8 00 00 00 00 89 7D F4 85 FF 74 09 8B 07 8B 50 04 8B CF FF D2 0F B7 86 90 03 00 00 83 F8 04 72 09 C6 45 FF 01 83 F8 06 76 04 C6 45 FF 00 F6 46 0C 01 8B 5D 0C 8B 45 08 0F 84 87 00 00 00 A8 01 74 35 85 C0 74 1C 8B 4E 10 23 C8 3B C8" };
+	inline constexpr Span kOnsetNote = { 0x08E590, "83 E8 00 57 74 11 48 74 07 B9 05 00 00 00 EB 09 B9 02 00 00 00 EB 02 33 C9 E8 E2 B1 05 00 85 C0 74 1C D9 05 @D9BA74 8D 48 40 51 8B F8 D9 1C 24 C7 01 FF FF FF FF E8 94 76 05 00 EB 03 83 C8 FF 3B 05 @EF7920 74 07 A3 @EF7920 5F C3" };
+	inline constexpr Span kMissedBeatStore = { 0x3F3520, "55 8B EC 51 53 8B 5D 08 57 56 E8 11 01 00 00 80 7E 44 00 C6 46 3C 00 74 15 8B 46 50 85 C0 74 0A 6A 00 E8 B9 BE FB FF 83 C4 04 C6 46 44 00 8B 7E 0C 89 7D 08 85 FF 0F 84 D1 00 00 00 80 7B 52 00 0F 85 C7 00 00 00 6A 2C FF 15 @CB7644 83 C4 04 85 C0 74 07 E8 16 5F FC FF EB 02 33 C0 89 46 28" };
+	inline constexpr Span kNoteRatingChordRead = { 0x3B9542, "8B 7E 1C 32 C0 83 CB FF 85 FF 0F 84 9C 01 00 00 39 5E 10 0F 8F 84 01 00 00 8D 55 E4 83 C7 10 C7 45 C8 06 00 00 00 8B 0F 3B CB" };
 }
